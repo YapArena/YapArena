@@ -119,6 +119,45 @@ Not in pull request 2: the orange dot on Live while a debate is live (it needs t
 every page), the queue overlay, the handle pop-up and the results notice (each with its page's pull
 request), and the landing's own header.
 
+## The debate room
+
+Built in `public/noir-room.css`, stylesheet only: the page's markup, scripts, data hooks, requests,
+media sessions and the recording template are unchanged (`tests/noir-room.test.js` checks the
+recording page is identical with the switch on).
+
+- **Phone full screen, upright.** The cameras stay one over the other on a 2 px black seam, and the
+  speaker's camera takes a 2 px ring in its side's colour. The clock is an 80 px frosted ring
+  centred on the seam; while the mic's band crosses the seam it keeps today's place at the right.
+  The names sit on the picture without plates (the name, then the side in mono in its colour, and
+  a white tag with the level bars while that side speaks), clear of the clock. The question sits
+  under the top row, over the upper camera, as in the prototype. Back, ···, the rail and the
+  sheets' close keys are the prototype's glass keys; the rail's words are mono. LIVE is the white
+  tag with the blinking square, which stays still under reduced motion. The last answers are the prototype's
+  strip: a red track with the yes share in green, the two figures in their colours. Yes and No are
+  solid answer-colour keys with the cut corner. Sheets are frosted with a white top edge and a mono
+  title.
+- **Phone on its side.** The same parts; the question stays centred over the answers, where the
+  app puts it, because the names take the top corners.
+- **Computer and tablet.** The question and the live line are always shown over the video (they
+  waited for a hover), under a dark shade, with the names in the top corners without plates and
+  the frosted clock between them. The answer bar stays under the video and the results stay in
+  the right-hand panel, so the stage carries no results block and there is no "Your call" panel.
+- **Colour.** Orange stays on the mic's parts (its key, badges, band edge and invite). The page's
+  other "ending" cues (the clock's last ten seconds, the ticket's closing clock, the emblem) were
+  orange and take Noir's red, as the prototype's timed ring does.
+
+Left out, and why:
+
+- **The prototype's single "Call" slider.** The app keeps its Yes and No keys and its ticket
+  (sizes and read), restyled: the staking engine and its controls do not change.
+- **The seam opening for the asker (founder decision 4).** The room has no camera for the asker,
+  who speaks or types, so there is no third picture to show. Opening the seam needs an asker video
+  track, which is a media-session change and is not made without the founder's go-ahead. The band
+  is restyled in place.
+- **The prototype's computer room filling the window** with the call key over the video. The app
+  keeps its stage, its bar under it and its right-hand panel, whose scripts measure the stage.
+- **Captions over the video**, which the app does not show in the full screen today.
+
 ## Tokens
 
 `tests/design-tokens.test.js` pins these values in `public/noir.css`.

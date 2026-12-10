@@ -13,7 +13,9 @@ build plan PR 8, 2026-11-06); wider screens are unchanged.
 
 [Decision 0019](decisions/0019-noir-identity.md) changes this page's look and its computer layout
 (the video as the emphasis, the question over it, no results block on the stage, the yapper's third
-seat) behind `NOIR_UI_ENABLED`. This document describes the page while that switch is off.
+seat) behind `NOIR_UI_ENABLED`. This document describes the page while that switch is off; with it
+on, [its room section](decisions/0019-noir-identity.md#the-debate-room) describes what changes and
+what was left out.
 
 The founder asked for the emblem clock in review, so it landed with the layout instead of in a
 pull request of its own. `frontend/pixel-emblem.ts` has the countdown mode only; the queue overlay
