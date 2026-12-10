@@ -352,7 +352,7 @@ export function createDiscoveryRouter({
     response.vary("Cookie");
     const member = await signedIn(request).catch(() => false);
     if (member) return response.redirect(303, "/home");
-    return html(response, renderLanding(origin));
+    return html(response, renderLanding(origin, noir));
   });
   // The home's lists (first-run plan PR 6) from the public debate reads:
   // what is live, scheduled, and finished with a recording. homeList keeps

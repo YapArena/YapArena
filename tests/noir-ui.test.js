@@ -141,7 +141,10 @@ const pages = chrome.map(([path]) => path);
 // Pages whose body a later pull request lays out anew under Noir, one path a
 // line. Their body is no longer today's, so that part's own tests cover it
 // (tests/noir-<part>.test.js); every other page must still undo to today's.
-const relaid = new Set([]);
+const relaid = new Set([
+  // The landing (tests/noir-pages.test.js).
+  "/",
+]);
 
 // Home embeds the time it was rendered, so two renders are compared at one
 // instant.
