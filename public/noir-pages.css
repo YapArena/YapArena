@@ -1,5 +1,470 @@
-/* The Noir identity (docs/decisions/0019-noir-identity.md): the landing, About, the legal pages and errors.
-   Loaded after noir.css and noir-chrome.css, only when NOIR_UI_ENABLED is on,
-   on every other page
-   (noirStylesheets in src/features/discovery/noir.ts). Every rule must be
-   scoped to html[data-noir]. Built in pull request 10. */
+/* The Noir identity (docs/decisions/0019-noir-identity.md): the landing, About,
+   the legal pages and the error pages. Loaded after noir.css, noir-chrome.css
+   and noir-pit.css, only when NOIR_UI_ENABLED is on, on every page that is not
+   a debate page, a Home, Live, Explore or topic page, or a Stash, Me or Yapper
+   page (noirStylesheets in src/features/discovery/noir.ts). That includes the
+   Pit's own pages (/queue and /match), so every rule here names a class only
+   its own pages carry: .landing-*, .about-*, .legal-* or .error-*. Every rule
+   is scoped to html[data-noir]. */
+
+/* ---- The landing ------------------------------------------------------
+   The landing stands alone: it loads landing.css and none of the site's kit,
+   and its classes outrank the kit's zero-weight rules. So the ground, the
+   keys and the type are set here in full, from the prototype's welcome view:
+   the top bar with the lockup, the living emblem, the words, then the keys.
+   The landing keeps its own two widths (600 px and 1000 px). */
+html[data-noir] body:is(.landing) {
+  background:
+    linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px) 0 0 / 100%
+      32px,
+    linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px) 0
+      0 / 32px 100%,
+    radial-gradient(
+      55% 45% at 8% 2%,
+      rgba(255, 255, 255, 0.15),
+      transparent 70%
+    ),
+    radial-gradient(
+      48% 42% at 96% 30%,
+      rgba(190, 196, 212, 0.11),
+      transparent 70%
+    ),
+    radial-gradient(
+      60% 45% at 55% 108%,
+      rgba(255, 255, 255, 0.07),
+      transparent 70%
+    ),
+    var(--noir-bg);
+  background-attachment: fixed;
+  color: var(--noir-text);
+}
+
+/* The top bar: the lockup on a frosted plate, as on every other page. It is
+   shown on phones too, where the current look has no header. */
+html[data-noir] .landing-header {
+  position: sticky;
+  z-index: 20;
+  top: 0;
+  display: flex;
+  align-items: center;
+  max-width: none;
+  min-height: calc(65px + env(safe-area-inset-top, 0px));
+  padding-block: calc(6px + env(safe-area-inset-top, 0px)) 6px;
+  padding-inline: max(20px, env(safe-area-inset-left, 0px))
+    max(20px, env(safe-area-inset-right, 0px));
+  border-bottom: 1px solid var(--noir-line);
+  background: rgba(8, 8, 10, 0.5);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+}
+html[data-noir] .landing-brand {
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  border-radius: 0;
+  color: var(--noir-text);
+}
+
+/* The words. The headline keeps its rotation (frontend/landing.ts) and is
+   set in Chakra Petch, in sentence case and in white: the script's five
+   random colours are not Noir's. */
+html[data-noir] .landing-headline {
+  margin: 0 0 12px;
+  font-family: var(--noir-display);
+  /* 8.15em: "Your discussions", the longest line, in Chakra Petch 600
+     (7.9em) plus a margin. */
+  font-size: min(clamp(1.75rem, 4.6vh, 2.375rem), calc(100cqi / 8.15));
+  font-weight: 600;
+  line-height: 1.08;
+  white-space: normal;
+}
+html[data-noir] .landing-headline .headline-line {
+  display: block;
+  text-transform: none;
+}
+/* Sentence case has descenders: the slot's clip leaves room for them. */
+html[data-noir] .landing-headline .flip {
+  clip-path: inset(-0.3em -0.18em -0.24em);
+}
+html[data-noir] .landing-headline :is(.flip-word, .headline-y) {
+  color: var(--noir-text) !important;
+}
+html[data-noir] .landing-lead {
+  margin: 0 0 22px;
+  color: var(--noir-muted);
+  font-size: 1.0625rem;
+  line-height: 1.45;
+  text-wrap: balance;
+}
+html[data-noir] .landing-join h2 {
+  margin: 0 0 14px;
+  font-family: var(--noir-display);
+  font-size: 1.375rem;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: 0;
+}
+
+/* The keys: a cut bottom-right corner drawn with backgrounds, as the kit's
+   buttons are, so the focus ring is never clipped. The two ways to join are
+   tall keys; the two quiet ways in are plain labels with a full touch target. */
+html[data-noir] .landing-actions {
+  gap: 10px;
+  width: 100%;
+}
+html[data-noir] .landing-button {
+  --noir-fill: var(--noir-solid);
+  --noir-edge: var(--noir-ctrl);
+  min-height: 68px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 0;
+  background:
+    linear-gradient(var(--noir-edge), var(--noir-edge)) top left / 100% 1px
+      no-repeat,
+    linear-gradient(var(--noir-edge), var(--noir-edge)) top left / 1px 100%
+      no-repeat,
+    linear-gradient(var(--noir-edge), var(--noir-edge)) top right / 1px
+      calc(100% - var(--noir-cut)) no-repeat,
+    linear-gradient(var(--noir-edge), var(--noir-edge)) bottom left /
+      calc(100% - var(--noir-cut)) 1px no-repeat,
+    linear-gradient(
+      135deg,
+      var(--noir-fill) calc(100% - 0.7071 * var(--noir-cut) - 1px),
+      var(--noir-edge) calc(100% - 0.7071 * var(--noir-cut) - 1px)
+        calc(100% - 0.7071 * var(--noir-cut)),
+      transparent calc(100% - 0.7071 * var(--noir-cut))
+    );
+  color: var(--noir-text);
+  font-family: var(--noir-mono);
+  font-size: 1.0625rem;
+  font-weight: 400;
+  letter-spacing: 0.1em;
+  text-align: center;
+  text-transform: uppercase;
+  filter: none;
+}
+html[data-noir] .landing-button:active {
+  transform: translateY(1px);
+}
+html[data-noir] .landing-button-primary {
+  --noir-fill: var(--noir-acid);
+  --noir-edge: var(--noir-acid);
+  color: var(--noir-on);
+}
+html[data-noir] .landing-button-primary:hover {
+  --noir-fill: #d6d6dc;
+  --noir-edge: #d6d6dc;
+  filter: none;
+}
+html[data-noir] .landing-button-secondary:hover {
+  --noir-fill: #1e1e22;
+}
+html[data-noir] .landing-sign-in {
+  width: 100%;
+  margin-top: 10px;
+}
+html[data-noir] :is(.landing-button-outline, .landing-explore) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 18px;
+  background: none;
+  color: var(--noir-muted);
+  font-family: var(--noir-mono);
+  font-size: 0.875rem;
+  font-weight: 400;
+  letter-spacing: 0.1em;
+  text-align: center;
+  text-transform: uppercase;
+}
+html[data-noir] .landing-explore {
+  margin-top: 10px;
+}
+html[data-noir] :is(.landing-button-outline, .landing-explore):hover {
+  color: var(--noir-text);
+}
+
+/* The footer: the site's row of links, as labels. */
+html[data-noir] .landing-footer nav {
+  row-gap: 2px;
+  font-family: var(--noir-mono);
+  font-size: 0.71875rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+html[data-noir] .landing-footer a:hover {
+  color: var(--noir-text);
+}
+
+/* Phones and a phone on its side: one column, the emblem above the words. */
+@media (max-width: 999px) {
+  html[data-noir] .landing-main {
+    max-width: 680px;
+    row-gap: 16px;
+    padding-block: 18px 22px;
+    padding-inline: max(20px, env(safe-area-inset-left, 0px))
+      max(20px, env(safe-area-inset-right, 0px));
+  }
+  /* On its side the emblem leaves room for the headline on the first screen. */
+  html[data-noir] .landing-emblem .pixel-logo {
+    width: min(58vw, 300px, 45vh * 2048 / 1715);
+  }
+}
+/* Upright phones: the emblem takes the room the words and keys leave, so the
+   keys end the first screen. */
+@media (max-width: 600px) {
+  html[data-noir] .landing-header {
+    display: flex;
+    min-height: calc(57px + env(safe-area-inset-top, 0px));
+    padding-inline: max(16px, env(safe-area-inset-left, 0px))
+      max(16px, env(safe-area-inset-right, 0px));
+  }
+  html[data-noir] .landing-main {
+    min-height: calc(100vh - 57px - env(safe-area-inset-top, 0px));
+    min-height: calc(100svh - 57px - env(safe-area-inset-top, 0px));
+    padding-top: 18px;
+  }
+  html[data-noir] .landing-emblem {
+    max-height: none;
+  }
+  html[data-noir] .landing-emblem .pixel-logo {
+    width: min(78cqw, 100cqh * 2048 / 1715, 300px);
+  }
+}
+/* Computers: the emblem on the left, the words and keys in a column on the
+   right, as the prototype's welcome is laid out. */
+@media (min-width: 1000px) {
+  html[data-noir] .landing-header {
+    padding-inline: 28px;
+  }
+  html[data-noir] .landing-main {
+    max-width: 1120px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 440px);
+    column-gap: 80px;
+    padding: 44px 28px;
+  }
+  html[data-noir] .landing-join {
+    grid-row: 1;
+    grid-column: 2;
+  }
+  html[data-noir] .landing-emblem {
+    grid-row: 1;
+    grid-column: 1;
+  }
+  html[data-noir] .landing-emblem .pixel-logo {
+    width: min(100%, 540px, 70vh);
+  }
+  html[data-noir] .landing-headline {
+    margin-bottom: 16px;
+    font-size: min(2.875rem, calc(100cqi / 8.15));
+  }
+  html[data-noir] .landing-lead {
+    margin-bottom: 28px;
+    font-size: 1.125rem;
+  }
+  html[data-noir] .landing-button {
+    min-height: 72px;
+    font-size: 1.125rem;
+  }
+  html[data-noir] :is(.landing-button-outline, .landing-explore) {
+    min-height: 44px;
+    font-size: 0.875rem;
+  }
+}
+
+/* ---- About ------------------------------------------------------------
+   The kit already gives About its heads and its key. Here: the reading
+   column, 60 characters of IBM Plex Sans as the prototype sets long text. */
+html[data-noir] .about-copy:is(.measure) {
+  max-width: 36rem;
+}
+html[data-noir] .about-copy p {
+  font-size: 1.0625rem;
+  line-height: 1.55;
+}
+html[data-noir] .about-copy a:not(.btn) {
+  text-decoration-color: var(--noir-ctrl);
+}
+html[data-noir] .about-copy a:not(.btn):hover {
+  text-decoration-color: currentColor;
+}
+@media (max-width: 599px) {
+  html[data-noir] .about-copy p {
+    font-size: 1rem;
+  }
+}
+
+/* ---- Legal pages ------------------------------------------------------
+   Type, spacing, the contents list and the cards only: the text, its order,
+   its links and its anchors are the same markup with the switch off or on. */
+html[data-noir] .legal-lede {
+  color: var(--noir-text);
+}
+/* Updated and Version: outlined labels in place of pills. */
+html[data-noir] .legal-meta div {
+  align-items: baseline;
+  border-color: var(--noir-line);
+  border-radius: 4px;
+}
+html[data-noir] .legal-meta dt {
+  font-family: var(--noir-mono);
+  font-size: 0.71875rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+html[data-noir] .legal-meta dd {
+  font-weight: 600;
+}
+/* At a glance: Noir's panel, a hairline box with a soft top highlight and a
+   short white tick on its top edge. */
+html[data-noir] .legal-glance li {
+  border-color: var(--noir-line);
+  border-radius: 10px;
+  background:
+    linear-gradient(var(--noir-acid) 0 0) 14px 0 / 16px 1px no-repeat,
+    var(--noir-panel);
+  background-origin: border-box;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 18px 36px -26px rgba(0, 0, 0, 0.85);
+}
+html[data-noir] .legal-glance strong {
+  font-family: var(--noir-display);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+/* The contents list: a label, then numbered lines in the label face. */
+html[data-noir] .legal-toc h2 {
+  font-family: var(--noir-mono);
+  font-size: 0.75rem;
+  font-weight: 400;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+html[data-noir] .legal-toc a::before {
+  flex-basis: 1.6em;
+  color: var(--noir-muted);
+  font-family: var(--noir-mono);
+}
+html[data-noir] .legal-toc a:hover {
+  color: var(--noir-text);
+}
+/* The text: Chakra Petch heads, hairline rules between sections. */
+html[data-noir] .legal-body section + section {
+  border-top-color: var(--noir-line);
+}
+html[data-noir] .legal-body h2 {
+  font-family: var(--noir-display);
+  font-weight: 600;
+  line-height: 1.12;
+}
+html[data-noir] .legal-body h2::before {
+  font-family: var(--noir-mono);
+  font-size: 0.6em;
+  font-weight: 400;
+  letter-spacing: 0.1em;
+}
+html[data-noir] .legal-body h3 {
+  font-weight: 600;
+}
+html[data-noir] .legal-body a {
+  color: var(--noir-text);
+  text-decoration-color: var(--noir-ctrl);
+}
+html[data-noir] .legal-body a:hover {
+  text-decoration-color: currentColor;
+}
+html[data-noir] .legal-note {
+  border-radius: 0;
+  background: var(--noir-panel);
+}
+html[data-noir] .legal-table :is(th, td) {
+  border-bottom-color: var(--noir-line);
+}
+html[data-noir] .legal-table thead th {
+  font-family: var(--noir-mono);
+  font-weight: 400;
+  letter-spacing: 0.1em;
+}
+html[data-noir] .legal-top {
+  align-items: center;
+  font-family: var(--noir-mono);
+  font-size: 0.78125rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+html[data-noir] .legal-top:hover {
+  color: var(--noir-text);
+}
+@media (max-width: 999px) {
+  /* Above the text the contents list is a panel. */
+  html[data-noir] .legal-toc {
+    border-color: var(--noir-line);
+    border-radius: 10px;
+    background:
+      linear-gradient(var(--noir-acid) 0 0) 14px 0 / 16px 1px no-repeat,
+      var(--noir-panel);
+    background-origin: border-box;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  }
+}
+@media (max-width: 599px) {
+  /* The points at a glance are one panel with hairlines between them. */
+  html[data-noir] .legal-glance {
+    border-color: var(--noir-line);
+    border-radius: 10px;
+    background:
+      linear-gradient(var(--noir-acid) 0 0) 14px 0 / 16px 1px no-repeat,
+      var(--noir-panel);
+    background-origin: border-box;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  }
+  html[data-noir] .legal-glance li {
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+  html[data-noir] .legal-glance li + li {
+    border-top-color: var(--noir-line);
+  }
+  html[data-noir] .legal-table tr {
+    border-bottom-color: var(--noir-line);
+  }
+  html[data-noir] .legal-table td[data-label]::before {
+    font-family: var(--noir-mono);
+    letter-spacing: 0.1em;
+  }
+}
+
+/* ---- Error pages (404, 400 and 503) -----------------------------------
+   The landing's composition, as today: the emblem, a headline, one key and a
+   quiet way home. The headline takes the prototype's sizes and the way home
+   is a label. */
+html[data-noir] .error-page .display-title {
+  font-size: 2.875rem;
+}
+html[data-noir] .error-home {
+  color: var(--noir-muted);
+  font-family: var(--noir-mono);
+  font-size: 0.8125rem;
+  font-weight: 400;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+html[data-noir] .error-home:hover {
+  color: var(--noir-text);
+}
+@media (max-width: 999px) {
+  html[data-noir] .error-page .display-title {
+    font-size: 2.375rem;
+  }
+}
+@media (max-width: 599px) {
+  html[data-noir] .error-page .display-title {
+    font-size: 2rem;
+  }
+}

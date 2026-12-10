@@ -119,6 +119,47 @@ Not in pull request 2: the orange dot on Live while a debate is live (it needs t
 every page), the queue overlay, the handle pop-up and the results notice (each with its page's pull
 request), and the landing's own header.
 
+## Landing, About, legal and errors
+
+Built in the first half of pull request 10 (`public/noir-pages.css`, `renderLanding`).
+
+- **Landing.** The prototype's welcome view, on the landing's own two widths (600 px and
+  1000 px). A top bar carries the lockup, on phones too, where the current look has no header.
+  The rotating headline keeps its script and is set in Chakra Petch, in sentence case with its
+  real spelling, in white: the five random colours are not shown. "Continue with Google" and
+  "Continue with email" are tall cut-corner keys, white and outlined. The two quiet ways in take
+  the prototype's wording: "I already have an account" (it replaces "Already have an account?"
+  and "Sign in") and "Just watching? Lurk first" (it replaces "Explore debates without an
+  account"). On a computer the emblem is on the left and the words and keys are in a 440 px
+  column on the right; on phones the emblem takes the room the words leave, so the keys end the
+  first screen.
+- **The landing's markup** is the one render function here that reads the switch. With it on, the
+  header's link holds the lockup under the logo image's accessible name, the headline's words are
+  not inscribed, and the two labels above change. Every id, data attribute and link target is the
+  same, and the page loads the same script.
+- **About.** The kit's heads and key; the text is 17 px in a 36 rem column.
+- **Legal pages.** Type, spacing, the contents list and the cards only: Chakra Petch section
+  heads with their number as a label, Updated and Version as outlined labels, the points at a
+  glance and the contents list as panels. The page's content is served byte for byte the same
+  with the switch off or on (`tests/noir-pages.test.js`).
+- **Error pages.** Today's composition and words. The headline is 46, 38 and 32 px and "Go to
+  Home" is a label.
+
+Left out, and why:
+
+- The prototype's line under the wordmark, "Live debates. Call how the room will answer.", is
+  not used: it describes the prototype's single slider, and the app asks "Do you agree?" turn by
+  turn. The landing keeps "Live video debates. Say if you agree, turn by turn." until the
+  founder rules.
+- The prototype's onboarding after sign-in, its Skip key, its step marks and the handle pop-up:
+  see the open points.
+- The page shown after a server error is sent without the page sender (`handleError` in
+  `src/app.ts`), so it keeps the current look whatever the switch says.
+- The invalid-link page names `/debates` as its canonical page, so it takes `noir-home.css` and
+  the kit, not the error rules in `noir-pages.css`.
+- The landing's script still asks the browser for the Dydema headline font, which Noir does not
+  show: one unused request, removable only in `frontend/landing.ts`.
+
 ## Tokens
 
 `tests/design-tokens.test.js` pins these values in `public/noir.css`.
