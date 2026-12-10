@@ -386,14 +386,14 @@ export function createDiscoveryRouter({
     try {
       return html(
         response,
-        renderHome(origin, await homeListData(), emailFirst),
+        renderHome(origin, await homeListData(), emailFirst, noir),
       );
     } catch (error) {
       // The page only says discovery is unavailable; the log keeps the cause.
       request.log.error({ error }, "home debate list failed");
       return html(
         response,
-        renderHome(origin, emptyHomeList(new Date(), false), emailFirst),
+        renderHome(origin, emptyHomeList(new Date(), false), emailFirst, noir),
         503,
       );
     }

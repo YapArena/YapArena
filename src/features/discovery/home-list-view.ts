@@ -145,10 +145,18 @@ export function filterLabel(filter: HomeFilter, view: HomeView) {
     : `${filterNames[filter]} · ${view.counts[filter]}`;
 }
 
-/** The whole home: the intro, the chips and the feed, with the data the browser re-renders from. */
-export function homeListMarkup(data: HomeListData, view: HomeView): SafeHtml {
+/**
+ * The whole home: the intro, the chips and the feed, with the data the browser
+ * re-renders from. The Noir identity (Decision 0019) passes its search entry,
+ * which sits between the intro and the chips; without one the page is today's.
+ */
+export function homeListMarkup(
+  data: HomeListData,
+  view: HomeView,
+  search: SafeHtml | "" = "",
+): SafeHtml {
   if (!data.available)
     return html`<div class="container home-list"><h1 class="sr-only">Yap Arena</h1><div class="state home-state"><h2>${inscription("Discovery temporarily unavailable.")}</h2><p>Try again shortly.</p><div class="home-state-actions"><a class="btn btn-secondary" href="/home">Try again</a><a class="btn btn-outline" href="/topics">Explore topics</a></div></div></div>`;
   const now = Date.parse(data.now);
-  return html`<div class="container home-list" data-home-list><h1 class="sr-only">Yap Arena</h1><div class="home-intro" data-home-intro><p>Live video debates. Say whether you agree during each turn's 60-second window.</p><button class="home-intro-close" type="button" data-home-intro-close aria-label="Close the introduction"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button></div><div class="chips home-chips" role="group" aria-label="Show">${homeFilters.map((filter) => html`<button class="chip" type="button" data-home-filter="${filter}" aria-pressed="${String(filter === view.filter)}">${filterLabel(filter, view)}</button>`)}</div><div class="home-feed" data-home-feed>${homeFeedMarkup(view, now, data.matchmaking)}</div><p class="sr-only" role="status" data-home-status></p></div><template id="home-list-data">${JSON.stringify(data)}</template>`;
+  return html`<div class="container home-list" data-home-list><h1 class="sr-only">Yap Arena</h1><div class="home-intro" data-home-intro><p>Live video debates. Say whether you agree during each turn's 60-second window.</p><button class="home-intro-close" type="button" data-home-intro-close aria-label="Close the introduction"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button></div>${search}<div class="chips home-chips" role="group" aria-label="Show">${homeFilters.map((filter) => html`<button class="chip" type="button" data-home-filter="${filter}" aria-pressed="${String(filter === view.filter)}">${filterLabel(filter, view)}</button>`)}</div><div class="home-feed" data-home-feed>${homeFeedMarkup(view, now, data.matchmaking)}</div><p class="sr-only" role="status" data-home-status></p></div><template id="home-list-data">${JSON.stringify(data)}</template>`;
 }
