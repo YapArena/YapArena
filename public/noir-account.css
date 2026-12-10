@@ -2,4 +2,907 @@
    Loaded after noir.css and noir-chrome.css, only when NOIR_UI_ENABLED is on,
    on /coins, /account and /people/:handle
    (noirStylesheets in src/features/discovery/noir.ts). Every rule must be
-   scoped to html[data-noir]. Built in pull request 9. */
+   scoped to html[data-noir]. Built in pull request 9.
+
+   Stylesheet only: these are the coin and sign-in screens, so no markup,
+   script, request or wording changes with the switch. Nothing here sets
+   `display` on an element the page hides, so what is hidden stays hidden. */
+
+/* ---- Shared: the page column, labels, panels, keys and rows ------------- */
+
+/* The prototype's page column: 680 px wide and centred until the computer
+   layout (1200 px, the app's threshold). */
+@media (max-width: 1199px) {
+  html[data-noir] :is(.coin-wallet-shell, .person, .person + .page-section) {
+    max-width: 680px;
+  }
+}
+@media (max-width: 999px) {
+  html[data-noir] .account-shell {
+    max-width: 680px;
+  }
+}
+/* A control reached with the keyboard stops above the tabs along the bottom,
+   not under them. (The top bar's own room is set in noir-chrome.css; this one
+   belongs there too, for every page.) */
+@media (max-width: 599px) {
+  html[data-noir] {
+    scroll-padding-bottom: calc(
+      var(--noir-tabs) + env(safe-area-inset-bottom, 0px) + 8px
+    );
+  }
+}
+
+/* Labels: Share Tech Mono in capitals, muted. */
+html[data-noir]
+  :is(
+    .coin-wallet-title,
+    .coin-stats dt,
+    .settings-label-row label,
+    .settings-count,
+    .settings-lock,
+    .settings-method-date,
+    .avatar-picker legend,
+    .signin-caption,
+    .back-link,
+    .pagination
+  ) {
+  color: var(--noir-muted);
+  font-family: var(--noir-mono);
+  font-size: 0.71875rem;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+html[data-noir] .back-link:hover {
+  color: var(--noir-text);
+}
+
+/* Panels: the kit's hairline box, its top highlight and its white tick. */
+html[data-noir]
+  :is(.settings-card, .coin-claim, .account-sign-in, .coin-stats > div) {
+  border: 1px solid var(--noir-line);
+  border-radius: 10px;
+  background:
+    linear-gradient(var(--noir-acid) 0 0) 14px 0 / 16px 1px no-repeat,
+    var(--noir-panel);
+  background-origin: border-box;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 18px 36px -26px rgba(0, 0, 0, 0.85);
+}
+
+/* Keys. Today's rules for these four paint their own background, so the
+   kit's cut corner is drawn again here; --noir-fill and --noir-edge colour
+   it, as in noir.css. */
+html[data-noir]
+  :is(
+    .account-page .button-secondary,
+    .coin-wallet .button-secondary,
+    .person-id .follow-button.btn,
+    .account-page .settings-save .button:disabled
+  ) {
+  border: 1px solid transparent;
+  border-radius: 0;
+  background:
+    linear-gradient(var(--noir-edge), var(--noir-edge)) top left / 100% 1px
+      no-repeat,
+    linear-gradient(var(--noir-edge), var(--noir-edge)) top left / 1px 100%
+      no-repeat,
+    linear-gradient(var(--noir-edge), var(--noir-edge)) top right / 1px
+      calc(100% - var(--noir-cut)) no-repeat,
+    linear-gradient(var(--noir-edge), var(--noir-edge)) bottom left /
+      calc(100% - var(--noir-cut)) 1px no-repeat,
+    linear-gradient(
+      135deg,
+      var(--noir-fill) calc(100% - 0.7071 * var(--noir-cut) - 1px),
+      var(--noir-edge) calc(100% - 0.7071 * var(--noir-cut) - 1px)
+        calc(100% - 0.7071 * var(--noir-cut)),
+      transparent calc(100% - 0.7071 * var(--noir-cut))
+    );
+  background-origin: border-box;
+}
+html[data-noir] :is(.account-page, .coin-wallet) .button-secondary {
+  --noir-fill: var(--noir-solid);
+  --noir-edge: var(--noir-ctrl);
+  min-height: 44px;
+  padding: 8px 18px;
+  color: var(--noir-text);
+  font-family: var(--noir-mono);
+  font-size: 0.84375rem;
+  font-weight: 400;
+  letter-spacing: 0.1em;
+  line-height: 1.3;
+  text-transform: uppercase;
+}
+html[data-noir] :is(.account-page, .coin-wallet) .button-secondary:hover {
+  --noir-fill: #1e1e22;
+  border-color: transparent;
+  color: var(--noir-text);
+}
+html[data-noir] :is(.account-page, .coin-wallet) .button-secondary:disabled {
+  opacity: 0.55;
+}
+
+/* Rows: flat lines divided by hairlines, as the prototype's lists. */
+html[data-noir] .coin-wallet .account-list {
+  margin: 0;
+}
+html[data-noir]
+  :is(
+    .coin-wallet .account-list > li,
+    .settings-list > li:not(.settings-more)
+  ) {
+  padding: 11px 0;
+  border-top: 1px solid var(--noir-line);
+  border-bottom: 0;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+/* ---- Stash (/coins) ------------------------------------------------------ */
+
+html[data-noir] .coin-wallet-shell {
+  gap: 16px;
+}
+html[data-noir] .coin-wallet-intro {
+  gap: 6px;
+  padding-top: 16px;
+}
+html[data-noir] .coin-wallet-intro .page-title {
+  font-size: 1.53rem;
+}
+html[data-noir] .coin-wallet-intro .page-lead {
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+/* The wallet is the page's column, not a card: the balance stands bare, the
+   two figures and the claim are panels, the lists are rows. */
+html[data-noir] .coin-wallet {
+  gap: 16px;
+  max-width: none;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+html[data-noir] .coin-total {
+  flex-wrap: nowrap;
+  gap: 14px;
+}
+html[data-noir] .coin-total-text {
+  order: 1;
+  gap: 4px;
+}
+/* The coin in a ring, on the right. */
+html[data-noir] .coin-total .pixel-coin {
+  order: 2;
+  box-sizing: border-box;
+  width: 64px;
+  height: 64px;
+  padding: 16px;
+  border: 1px solid var(--noir-ctrl);
+  border-radius: 50%;
+  background: var(--noir-panel);
+}
+html[data-noir] .coin-big {
+  min-height: 3.1rem;
+  font-family: var(--noir-display);
+  font-size: 3.06rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+html[data-noir] .coin-unit {
+  color: var(--noir-muted);
+  font-size: 0.4em;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+}
+html[data-noir] .coin-loading {
+  height: 3.1rem;
+  font-family: var(--noir-body);
+}
+html[data-noir] .coin-wallet-status,
+html[data-noir] .coin-wallet-signed-out p {
+  color: var(--noir-muted);
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+/* Available and held: two tiles. */
+html[data-noir] .coin-wallet .coin-stats {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+html[data-noir] .coin-wallet .coin-stats > div {
+  gap: 4px;
+  padding: 12px 10px;
+}
+html[data-noir] .coin-wallet .coin-stats dd {
+  font-family: var(--noir-display);
+  font-size: 1.4rem;
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+html[data-noir] #coin-sandbox {
+  gap: 0;
+}
+html[data-noir] #coin-sandbox > [data-coin-notice] {
+  margin: 0;
+  color: var(--noir-muted);
+  font-size: 0.875rem;
+}
+html[data-noir] #coin-sandbox > [data-coin-notice]:not(:empty) {
+  margin-bottom: 16px;
+}
+/* The daily claim: white while today's claim is open, plain once the line
+   beside it says it is claimed. */
+html[data-noir] .coin-claim {
+  gap: 10px 14px;
+  padding: 14px;
+}
+html[data-noir]
+  .coin-claim:has([data-coin-claim-status]:empty)
+  [data-coin-daily] {
+  --noir-fill: var(--noir-acid);
+  --noir-edge: var(--noir-acid);
+  color: var(--noir-on);
+}
+html[data-noir]
+  .coin-claim:has([data-coin-claim-status]:empty)
+  [data-coin-daily]:hover {
+  --noir-fill: #d6d6dc;
+  --noir-edge: #d6d6dc;
+  color: var(--noir-on);
+}
+html[data-noir] .coin-wallet .form-note {
+  color: var(--noir-muted);
+  font-family: var(--noir-mono);
+  font-size: 0.71875rem;
+  letter-spacing: 0.08em;
+  line-height: 1.5;
+  text-transform: uppercase;
+}
+html[data-noir] .coin-section-title {
+  margin: 24px 0 10px;
+  font-family: var(--noir-display);
+  font-size: 1.08rem;
+  font-weight: 600;
+  line-height: 1.04;
+}
+html[data-noir] #coin-sandbox > [data-coin-open-positions] {
+  margin: 0 0 10px;
+}
+/* History: the question, then its line of facts. */
+html[data-noir] #coin-sandbox [data-coin-history] > li:not(:has(a)) {
+  color: var(--noir-muted);
+  font-weight: 400;
+}
+html[data-noir] #coin-sandbox [data-coin-history] > li:has(a) {
+  color: var(--noir-muted);
+  font-family: var(--noir-mono);
+  font-size: 0.71875rem;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  line-height: 1.5;
+  text-transform: uppercase;
+}
+/* The question is the row's link: a full line, 44 px high to the touch. */
+html[data-noir] #coin-sandbox [data-coin-history] > li:has(a) {
+  padding-top: 0;
+}
+html[data-noir] [data-coin-history] a {
+  display: block;
+  margin-bottom: -7px;
+  padding-block: 13px;
+}
+html[data-noir] #coin-sandbox [data-coin-history] a {
+  color: var(--noir-text);
+  font-family: var(--noir-body);
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  line-height: 1.3;
+  text-transform: none;
+}
+html[data-noir] #coin-sandbox [data-coin-history] a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* ---- Me, signed out (/account) ------------------------------------------ */
+
+html[data-noir] .account-shell {
+  padding-top: 8px;
+}
+html[data-noir] .account-status-row {
+  margin-bottom: 8px;
+}
+html[data-noir] .signin-headline {
+  font-family: var(--noir-display);
+  font-weight: 600;
+  line-height: 1.04;
+}
+html[data-noir] .signin-headline em {
+  color: var(--noir-acid);
+}
+html[data-noir] .signin-lead {
+  font-size: 1rem;
+  line-height: 1.5;
+}
+/* The sign-in block is the panel; its two keys keep their links. */
+html[data-noir] .account-sign-in {
+  gap: 6px;
+  width: min(420px, 100%);
+  padding: 18px;
+}
+html[data-noir] .signin-join-title {
+  font-family: var(--noir-display);
+  font-size: 1.66rem;
+  font-weight: 600;
+  line-height: 1.04;
+}
+html[data-noir] .auth-sign-in-actions {
+  gap: 10px;
+  width: 100%;
+  margin-top: 10px;
+}
+html[data-noir] .auth-sign-in-actions .btn {
+  min-height: 48px;
+}
+
+/* ---- Me, signed in: the account and its settings ------------------------ */
+
+html[data-noir] .settings-hero {
+  gap: 14px;
+  margin-bottom: 16px;
+}
+html[data-noir] .settings-avatar {
+  width: 72px;
+  height: 72px;
+  border-radius: 6px;
+  background: var(--noir-raised);
+}
+html[data-noir] .settings-avatar:has(> .avatar-img) {
+  border-radius: 0;
+  background: none;
+}
+html[data-noir] .settings-identity h1 {
+  font-family: var(--noir-display);
+  font-size: 1.53rem;
+  font-weight: 600;
+  line-height: 1.04;
+}
+/* The handle and the address keep their own spelling: no capitals. */
+html[data-noir] .settings-identity p:not(.kicker) {
+  color: var(--noir-muted);
+  font-family: var(--noir-mono);
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+}
+html[data-noir] #account-handle {
+  color: var(--noir-text);
+  font-weight: 400;
+}
+html[data-noir] .account-page .settings-hero .button-secondary {
+  --noir-cut: 7px;
+  padding: 0 12px;
+  font-size: 0.78125rem;
+}
+
+/* The sections. Under 1000 px (the page's own threshold) a row of chips that
+   scrolls sideways; from 1000 px a column of rail rows. */
+html[data-noir] .settings-tab {
+  border-radius: 0;
+  color: var(--noir-muted);
+  font-family: var(--noir-mono);
+  font-weight: 400;
+  text-transform: uppercase;
+}
+html[data-noir] .settings-badge {
+  border-radius: 4px;
+  background: var(--noir-acid);
+  color: var(--noir-on);
+  font-family: var(--noir-mono);
+  font-weight: 400;
+}
+@media (max-width: 999px) {
+  /* The bar's offset (noir-chrome.css) is for the pinned column only. */
+  html[data-noir] .settings-nav {
+    top: auto;
+    gap: 6px;
+    padding-bottom: 2px;
+  }
+  html[data-noir] .settings-tabs {
+    gap: 6px;
+  }
+  html[data-noir] .settings-tab {
+    gap: 8px;
+    min-height: 36px;
+    padding: 0 13px;
+    border: 1px solid var(--noir-ctrl);
+    border-radius: 4px;
+    background: transparent;
+    color: var(--noir-text);
+    font-size: 0.78125rem;
+    letter-spacing: 0.08em;
+  }
+  html[data-noir] .settings-tab:hover {
+    background: var(--noir-raised);
+    color: var(--noir-text);
+  }
+  html[data-noir] .settings-tab[aria-selected="true"] {
+    border-color: var(--noir-acid);
+    background: rgba(255, 255, 255, 0.14);
+    color: var(--noir-acid);
+  }
+  html[data-noir] .settings-tab > .account-icon {
+    display: none;
+  }
+  html[data-noir] .settings-tab-link {
+    margin: 0;
+    padding-top: 0;
+    border-top: 1px solid var(--noir-ctrl);
+    border-radius: 4px;
+  }
+}
+@media (max-width: 999px) and (pointer: coarse) {
+  html[data-noir] .settings-tab {
+    min-height: 44px;
+  }
+}
+@media (min-width: 1000px) {
+  html[data-noir] .settings-tab {
+    gap: 14px;
+    min-height: 48px;
+    padding: 0 14px;
+    font-size: 0.8125rem;
+    letter-spacing: 0.04em;
+  }
+  html[data-noir] .settings-tab:is(:hover, [aria-selected="true"]) {
+    background: var(--noir-raised);
+    color: var(--noir-text);
+  }
+  html[data-noir] .settings-tab[aria-selected="true"]::before {
+    content: "";
+    position: absolute;
+    inset: 10px auto 10px 0;
+    width: 3px;
+    background: var(--noir-acid);
+  }
+  html[data-noir] .settings-tab-link {
+    border-top-color: var(--noir-line);
+  }
+}
+
+html[data-noir] .settings-panel {
+  gap: 16px;
+}
+html[data-noir] .settings-card {
+  padding: 14px;
+}
+html[data-noir] .settings-card-head {
+  gap: 8px;
+  margin-bottom: 16px;
+}
+html[data-noir] .settings-card h2 {
+  font-family: var(--noir-display);
+  font-size: 1.08rem;
+  font-weight: 600;
+  line-height: 1.04;
+}
+html[data-noir] :is(.settings-card-head, .settings-row-card) p,
+html[data-noir] :is(.settings-help, .settings-error) {
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+/* Fields. */
+html[data-noir] .settings-form {
+  gap: 18px;
+}
+html[data-noir] .settings-form :is(input, textarea, select) {
+  border-color: var(--noir-ctrl);
+  border-radius: 6px;
+  background-color: rgba(0, 0, 0, 0.34);
+}
+html[data-noir] .settings-form :is(input, textarea)::placeholder {
+  color: var(--noir-muted);
+}
+html[data-noir] .settings-form .settings-handle input {
+  border-color: var(--noir-line);
+  color: var(--noir-muted);
+}
+html[data-noir] .settings-handle > span {
+  font-family: var(--noir-mono);
+}
+html[data-noir] .settings-form .debater-consent input {
+  accent-color: var(--noir-acid);
+}
+html[data-noir] .avatar-choice:has(input:checked) {
+  border-radius: 4px;
+  outline-color: var(--noir-text);
+}
+html[data-noir] .settings-save {
+  padding-top: 16px;
+  border-top-color: var(--noir-line);
+}
+html[data-noir] .settings-save p {
+  color: var(--noir-muted);
+}
+/* A save key with nothing to save keeps its cut corner, dimmed. */
+html[data-noir] .account-page .settings-save .button:disabled,
+html[data-noir] .account-page .settings-save .button:disabled:hover {
+  --noir-fill: #1e1e1f;
+  --noir-edge: var(--noir-line);
+  color: var(--noir-muted);
+}
+/* The note above the form: a white-edged plate, no amber. */
+html[data-noir] .settings-banner {
+  border-color: var(--noir-ctrl);
+  border-radius: 6px;
+  background: var(--noir-raised);
+  color: var(--noir-text);
+}
+
+/* Lists: follows, activity, notifications. */
+html[data-noir] .settings-list > li:first-child {
+  border-top: 0;
+}
+html[data-noir] .settings-list time {
+  font-family: var(--noir-mono);
+  font-size: 0.71875rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+html[data-noir] .settings-list > li.settings-empty {
+  padding: 11px 0;
+  border: 0;
+  border-radius: 0;
+  font-weight: 400;
+  text-align: left;
+}
+html[data-noir] .settings-list > li.settings-more {
+  justify-content: flex-start;
+  padding-bottom: 0;
+}
+html[data-noir] .settings-notifications > li.is-unread > span {
+  font-weight: 600;
+}
+html[data-noir]
+  .settings-timeline
+  > li:not(.settings-empty, .settings-more)
+  > span::before {
+  background: var(--noir-ctrl);
+}
+html[data-noir] .settings-method {
+  border-color: var(--noir-line);
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.34);
+}
+html[data-noir] .settings-method-icon {
+  border-radius: 4px;
+}
+html[data-noir] .settings-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+html[data-noir] .settings-card-icon {
+  border: 1px solid var(--noir-ctrl);
+  border-radius: 50%;
+  background: var(--noir-panel);
+}
+@media (pointer: coarse) {
+  html[data-noir] .settings-list .load-more {
+    min-height: 44px;
+    padding-inline: 16px;
+  }
+}
+
+/* ---- Yapper (/people/:handle) ------------------------------------------- */
+
+html[data-noir] .person {
+  gap: 8px;
+  justify-items: stretch;
+  padding-top: 8px;
+}
+/* The avatar, the name and the follow key on one line; the bio under them. */
+html[data-noir] .person-hero {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 14px;
+}
+html[data-noir] .person-id {
+  display: contents;
+}
+html[data-noir] .person-hero > .avatar-slot {
+  --avatar-size: 72px;
+  grid-row: 1 / span 3;
+}
+html[data-noir] .person-id > :is(.kicker, .title-serif, .person-handle) {
+  grid-column: 2;
+  margin: 0;
+}
+html[data-noir] .person-id > .kicker {
+  align-self: end;
+}
+html[data-noir] .person-id > .title-serif {
+  font-size: 1.53rem;
+}
+html[data-noir] .person-handle {
+  align-self: start;
+  font-family: var(--noir-mono);
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+}
+html[data-noir] .person-id > .person-bio {
+  grid-column: 1 / -1;
+  max-width: 40rem;
+  margin: 10px 0 0;
+  color: var(--noir-text);
+  font-size: 0.9375rem;
+  line-height: 1.45;
+}
+html[data-noir] .person-id > .person-bio.muted {
+  color: var(--noir-muted);
+}
+html[data-noir] .person-id > .follow-row {
+  grid-column: 1 / -1;
+  margin-top: 10px;
+}
+/* Follow is the white key until it is pressed, as in the prototype. */
+html[data-noir] .person-id .follow-button.btn {
+  --noir-fill: #27272b;
+  --noir-edge: var(--noir-text);
+  color: var(--noir-text);
+}
+html[data-noir] .person-id .follow-button.btn[aria-pressed="true"] {
+  --noir-fill: var(--noir-solid);
+  --noir-edge: var(--noir-ctrl);
+  color: var(--noir-text);
+}
+html[data-noir] .person-id .follow-button.btn:hover {
+  --noir-fill: #1e1e22;
+  border-color: transparent;
+}
+html[data-noir] .follow-row .follow-message {
+  color: var(--noir-muted);
+  font-size: 0.875rem;
+}
+@media (min-width: 600px) {
+  html[data-noir] .person-hero {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  html[data-noir] .person-id > .follow-row {
+    grid-column: 3;
+    grid-row: 1 / span 3;
+    justify-content: flex-end;
+    margin-top: 0;
+  }
+}
+
+/* Their debates: the prototype's rows, a question and its line of facts. */
+html[data-noir] .person + .page-section {
+  gap: 10px;
+  margin-top: 24px;
+}
+html[data-noir] .person + .page-section .section-title {
+  font-size: 1.08rem;
+}
+html[data-noir] .person + .page-section .list-grid {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+}
+html[data-noir] .person + .page-section .dcard {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 11px 0;
+  overflow: visible;
+  border: 0;
+  border-top: 1px solid var(--noir-line);
+  border-radius: 0;
+  background: none;
+  color: var(--noir-muted);
+  font-family: var(--noir-mono);
+  font-size: 0.71875rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+html[data-noir] .person + .page-section :is(.dcard-thumb, .dcard-body) {
+  display: contents;
+}
+html[data-noir] .person + .page-section :is(.dcard-panes, .dcard-still) {
+  display: none;
+}
+html[data-noir] .person + .page-section .dcard-title {
+  order: 1;
+  flex: 0 0 100%;
+  color: var(--noir-text);
+  font-family: var(--noir-body);
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  line-height: 1.3;
+  text-transform: none;
+}
+html[data-noir] .person + .page-section .dcard-title a::after {
+  border-radius: 0;
+}
+html[data-noir] .person + .page-section .dcard-title a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+html[data-noir] .person + .page-section .dcard-thumb .tag {
+  position: static;
+  order: 2;
+  background: transparent;
+}
+html[data-noir] .person + .page-section .dcard-thumb .tag-live {
+  background: var(--noir-acid);
+}
+html[data-noir] .person + .page-section .dcard-stamp {
+  position: static;
+  order: 3;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  font-size: inherit;
+  font-weight: 400;
+}
+html[data-noir] .person + .page-section .dcard-meta {
+  order: 4;
+  min-height: 0;
+  font-size: inherit;
+}
+html[data-noir] .person + .page-section .dcard-people {
+  order: 5;
+  flex: 0 0 100%;
+  gap: 6px;
+  font-size: inherit;
+}
+html[data-noir] .person + .page-section .vs {
+  font-family: var(--noir-mono);
+  font-size: inherit;
+}
+/* No debates yet: a quiet row, not a dashed box. */
+html[data-noir] .person + .page-section .state-quiet {
+  justify-items: start;
+  padding: 11px 0;
+  border: 0;
+  border-top: 1px solid var(--noir-line);
+  border-radius: 0;
+  text-align: left;
+}
+html[data-noir] .person + .page-section .state-quiet > h3 {
+  color: var(--noir-muted);
+  font-family: var(--noir-body);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+html[data-noir] .person + .page-section .pagination {
+  padding-top: 11px;
+  border-top: 1px solid var(--noir-line);
+}
+
+/* ---- A phone on its side and wider: room for the panels ------------------ */
+@media (min-width: 600px) {
+  html[data-noir] :is(.settings-card, .coin-claim) {
+    padding: 18px;
+  }
+}
+
+/* ---- Computer (1200 px, the app's threshold) ------------------------------ */
+@media (min-width: 1200px) {
+  html[data-noir] .coin-wallet-intro {
+    padding-top: 32px;
+  }
+  html[data-noir] :is(.coin-wallet-shell, .coin-wallet) {
+    gap: 22px;
+  }
+  html[data-noir] .coin-wallet-intro .page-title,
+  html[data-noir] .settings-identity h1,
+  html[data-noir] .person-id > .title-serif {
+    font-size: 2.3rem;
+  }
+  html[data-noir] .coin-total {
+    gap: 18px;
+  }
+  html[data-noir] .coin-big {
+    min-height: 4.1rem;
+    font-size: 4.08rem;
+  }
+  html[data-noir] .coin-loading {
+    height: 4.1rem;
+  }
+  html[data-noir] .coin-wallet .coin-stats {
+    gap: 16px;
+  }
+  html[data-noir] .coin-wallet .coin-stats > div {
+    gap: 8px;
+    padding: 18px 20px;
+  }
+  html[data-noir] .coin-wallet .coin-stats dd {
+    font-size: 2.3rem;
+  }
+  /* Two columns, as the prototype's computer page: the claim and the grants
+     it has made on the left, the history on the right. */
+  html[data-noir] #coin-sandbox {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    grid-template-rows: repeat(5, auto) 1fr;
+    column-gap: 32px;
+    align-items: start;
+  }
+  html[data-noir] #coin-sandbox > * {
+    grid-column: 1 / -1;
+  }
+  html[data-noir] #coin-sandbox > .coin-claim {
+    grid-column: 1;
+    grid-row: 2 / span 2;
+    padding: 22px;
+  }
+  html[data-noir] #coin-sandbox > .coin-section-title:nth-of-type(1) {
+    grid-column: 1;
+    grid-row: 4;
+  }
+  html[data-noir] #coin-sandbox > [data-coin-grants] {
+    grid-column: 1;
+    grid-row: 5;
+  }
+  html[data-noir] #coin-sandbox > .coin-section-title:nth-of-type(2) {
+    grid-column: 2;
+    grid-row: 2;
+    margin-top: 0;
+  }
+  html[data-noir] #coin-sandbox > [data-coin-open-positions] {
+    grid-column: 2;
+    grid-row: 3;
+  }
+  html[data-noir] #coin-sandbox > [data-coin-history] {
+    grid-column: 2;
+    grid-row: 4 / span 3;
+  }
+  html[data-noir] :is(.coin-section-title, .settings-card h2),
+  html[data-noir] .person + .page-section .section-title {
+    font-size: 1.4rem;
+  }
+  html[data-noir]
+    :is(
+      .coin-wallet .account-list > li,
+      .settings-list > li:not(.settings-more),
+      .person + .page-section .dcard
+    ) {
+    padding-block: 14px;
+  }
+  html[data-noir] #coin-sandbox [data-coin-history] a,
+  html[data-noir] .person + .page-section .dcard-title {
+    font-size: 0.9375rem;
+  }
+  html[data-noir] .account-shell {
+    padding-top: 24px;
+  }
+  html[data-noir] .settings-hero {
+    gap: 18px;
+    margin-bottom: 22px;
+  }
+  html[data-noir] .settings-card {
+    padding: 22px;
+  }
+  html[data-noir] .person {
+    padding-top: 24px;
+  }
+  html[data-noir] .person-hero {
+    column-gap: 18px;
+  }
+  html[data-noir] .person-hero > .avatar-slot {
+    --avatar-size: 96px;
+  }
+}

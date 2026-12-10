@@ -158,6 +158,36 @@ Left out, and why:
   keeps its stage, its bar under it and its right-hand panel, whose scripts measure the stage.
 - **Captions over the video**, which the app does not show in the full screen today.
 
+## Stash, Me and Yapper
+
+Built in pull request 9 (`public/noir-account.css`), for `/coins`, `/account` and
+`/people/:handle`. These are the coin and sign-in screens, so this part is a stylesheet and nothing
+else: the markup, forms, links, scripts, requests and wording of the three pages are today's with
+the switch on, and `tests/noir-account.test.js` holds the stylesheet to that (it styles only what
+the pages already have, sets `display` on nothing a page hides, and keeps keys at 44 px on phones).
+
+- **Stash.** The wallet is the page's column, not a card. The balance is the figure (Chakra Petch,
+  tabular) with the coin in a ring beside it; Available and In open positions are two tiles; the
+  daily claim is a panel whose key is white until today's claim is made; Grants and History are
+  rows. From 1200 px the claim and grants sit left of the history. Amounts stay white: green and
+  red are for yes and no.
+- **Me, signed out.** The app's sign-in page stays as it is laid out, living emblem included
+  (the founder's ruling: sign-in is the app's). Its block is a Noir panel and its two keys are the
+  kit's.
+- **Me, signed in.** The header (avatar, name, handle), then the sections: a row of chips that
+  scrolls sideways under 1000 px and a column of rail rows from 1000 px, the width at which this
+  page already switches (`account-auth.css`). Cards are panels, lists are rows, fields are the
+  kit's, and a save key with nothing to save keeps its cut corner, dimmed. The amber note above
+  the profile form is a plain plate.
+- **Yapper.** Avatar, name and handle on one line, with the follow key beside the name from
+  600 px; the bio under them. Their debates are rows (the question, then its state, time, topic
+  and speakers), not cards with a picture.
+
+Left for the coordinator, because each needs markup, a script or a file outside this part: the
+prototype's right-aligned amount on a history row (the row is one text node), its figures the app
+does not have (average, net, streak, calibration, followers, calls and takes, the history filter),
+the handle pop-up and the results notice.
+
 ## Tokens
 
 `tests/design-tokens.test.js` pins these values in `public/noir.css`.
