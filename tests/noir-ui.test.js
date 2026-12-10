@@ -3,13 +3,17 @@
 // make (its mark, its head and its chrome), and the Noir stylesheets can
 // restyle nothing outside html[data-noir].
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import request from "../scripts/test-http-request.ts";
 
 import { createApp } from "../dist/app.js";
 import { asset } from "../dist/features/discovery/assets.js";
-import { NOIR_GROUND, noirPage } from "../dist/features/discovery/noir.js";
+import {
+  NOIR_GROUND,
+  noirPage,
+  noirStylesheets,
+} from "../dist/features/discovery/noir.js";
 import {
   noirChrome,
   noirLockup,
@@ -29,7 +33,16 @@ import { createLogger } from "../dist/platform/logger.js";
 const publicFile = (name) => new URL(`../public/${name}`, import.meta.url);
 const noirCss = readFileSync(publicFile("noir.css"), "utf8");
 const chromeCss = readFileSync(publicFile("noir-chrome.css"), "utf8");
-const noirLink = `<link rel="stylesheet" href="${asset("noir.css")}"><link rel="stylesheet" href="${asset("noir-chrome.css")}">`;
+// Every Noir stylesheet in public/, so a new one is checked without a change
+// here.
+const noirSheets = readdirSync(publicFile(""))
+  .filter((name) => /^noir(-[a-z]+)?\.css$/.test(name))
+  .sort();
+// The links a page at a path takes: the shared stylesheets, then its part's.
+const noirLinks = (path) =>
+  noirStylesheets(path)
+    .map((name) => `<link rel="stylesheet" href="${asset(name)}">`)
+    .join("");
 const headlinePreload =
   '<link rel="preload" href="/assets/landing/fonts/headline.woff2" as="font" type="font/woff2" crossorigin>';
 
@@ -158,7 +171,8 @@ describe("the Noir switch", () => {
       const after = await request(on).get(path).set("Accept", "text/html");
       assert.equal(after.status, before.status, path);
       assert.match(after.text, /^<!doctype html><html lang="en" data-noir/);
-      assert.ok(after.text.includes(`${noirLink}</head>`), `${path}: link`);
+      const links = noirLinks(path.split("?")[0]);
+      assert.ok(after.text.includes(`${links}</head>`), `${path}: link`);
       assert.ok(
         after.text.includes(
           `<meta name="theme-color" content="${NOIR_GROUND}">`,
@@ -175,7 +189,7 @@ describe("the Noir switch", () => {
       assert.equal(after.text.includes(noirTabs), hadTabs, `${path}: tabs`);
       const undone = after.text
         .replace('<html lang="en" data-noir', '<html lang="en"')
-        .replace(`${noirLink}</head>`, "</head>")
+        .replace(`${links}</head>`, "</head>")
         .replace(
           `<meta name="theme-color" content="${NOIR_GROUND}">`,
           '<meta name="theme-color" content="#000000">',
@@ -219,15 +233,51 @@ describe("the Noir switch", () => {
         }),
         page,
       ),
-      `<!doctype html><html lang="en" data-matchmaking data-noir data-email-first><head>${noirLink}</head><body></body>`,
+      `<!doctype html><html lang="en" data-matchmaking data-noir data-email-first><head>${noirLinks(null)}</head><body></body>`,
     );
     // Only the head's closing tag takes the link.
-    assert.equal(noirPage("</head></head>"), `${noirLink}</head></head>`);
+    assert.equal(
+      noirPage("</head></head>"),
+      `${noirLinks(null)}</head></head>`,
+    );
   });
 
-  it("serves the stylesheet and its fonts from the app", async () => {
+  it("links the shared stylesheets, then the one for the page's part", () => {
+    const shared = ["noir.css", "noir-chrome.css", "noir-pit.css"];
+    for (const [path, part] of [
+      ["/debates/some-debate", "noir-room.css"],
+      ["/home", "noir-home.css"],
+      ["/live", "noir-home.css"],
+      ["/debates", "noir-home.css"],
+      ["/topics", "noir-home.css"],
+      ["/topics/some-topic", "noir-home.css"],
+      ["/coins", "noir-account.css"],
+      ["/account", "noir-account.css"],
+      ["/people/some-handle", "noir-account.css"],
+      ["/queue", "noir-pages.css"],
+      ["/match", "noir-pages.css"],
+      ["/", "noir-pages.css"],
+      ["/about", "noir-pages.css"],
+      ["/terms", "noir-pages.css"],
+      ["/debates/some-debate/more", "noir-pages.css"],
+      [null, "noir-pages.css"],
+    ])
+      assert.deepEqual(noirStylesheets(path), [...shared, part], `${path}`);
+    // Every stylesheet a page can take exists, and none is left unlinked.
+    assert.deepEqual(noirSheets, [
+      "noir-account.css",
+      "noir-chrome.css",
+      "noir-home.css",
+      "noir-pages.css",
+      "noir-pit.css",
+      "noir-room.css",
+      "noir.css",
+    ]);
+  });
+
+  it("serves the stylesheets and the fonts from the app", async () => {
     const app = appWith({ noirUi: true });
-    for (const name of ["noir.css", "noir-chrome.css"]) {
+    for (const name of noirSheets) {
       const sheet = await request(app).get(`/assets/${name}`);
       assert.equal(sheet.status, 200, name);
       assert.match(sheet.headers["content-type"], /text\/css/, name);
@@ -419,12 +469,10 @@ describe("the Noir stylesheets", () => {
   }
 
   it("scopes every rule to html[data-noir]", () => {
-    for (const [name, css] of [
-      ["noir.css", noirCss],
-      ["noir-chrome.css", chromeCss],
-    ]) {
-      const rules = selectors(css);
-      assert.ok(rules.length > 30, `${name}: only ${rules.length} rules`);
+    assert.ok(selectors(noirCss).length > 30);
+    assert.ok(selectors(chromeCss).length > 30);
+    for (const name of noirSheets) {
+      const rules = selectors(readFileSync(publicFile(name), "utf8"));
       for (const rule of rules) {
         // Fonts and keyframes are named for Noir; neither styles anything
         // until a scoped rule uses it.

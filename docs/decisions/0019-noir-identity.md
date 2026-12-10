@@ -62,9 +62,16 @@ One switch, `NOIR_UI_ENABLED` (web service only, default `false`).
   links the Noir stylesheets after the page's other stylesheets
   (`src/features/discovery/noir.ts`).
 
-The identity adds its own stylesheets (`public/noir.css` for the tokens and the kit,
-`public/noir-chrome.css` for the chrome) and edits no existing one. Every rule in them is scoped
-to `html[data-noir]`:
+The identity adds its own stylesheets and edits no existing one. Every page takes
+`public/noir.css` (the tokens and the kit), `noir-chrome.css` (the chrome) and `noir-pit.css` (the
+Pit, whose queue overlay and challenge dialog can open on any page), then one for its own part of
+the site: `noir-room.css` on a debate page, `noir-home.css` on Home, Live, Explore and topic
+pages, `noir-account.css` on Stash, Me and Yapper, and `noir-pages.css` on every other page
+(`noirStylesheets` in `src/features/discovery/noir.ts`). A part's pull request fills its own file,
+so two parts are never built in the same one. Two stylesheets the debate page links inside its
+body (`live-outline.css` and `mic.css`) load after Noir's, so a Noir rule for them must outrank
+theirs and cannot rely on coming later. Every rule in a Noir stylesheet is scoped to
+`html[data-noir]`:
 
 - `html[data-noir] { … }` sets the tokens. It outranks the `:root` blocks of `site.css`,
   `arena.css` and `landing.css`, so every stylesheet that reads a token takes Noir's value.

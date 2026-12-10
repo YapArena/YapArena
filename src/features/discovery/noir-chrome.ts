@@ -78,9 +78,11 @@ export function noirNavMarkup(current: NoirTab | null = null) {
   )}</nav>`;
 }
 
-// The page's own path, from its canonical link. Only the path is read, so
-// the query's escaping does not matter.
-function canonicalPath(page: string) {
+/**
+ * The page's own path, from its canonical link, or null without one. Only
+ * the path is read, so the query's escaping does not matter.
+ */
+export function canonicalPath(page: string) {
   const href = /<link rel="canonical" href="([^"]*)">/.exec(page)?.[1];
   if (href === undefined) return null;
   return new URL(href, "https://yaparena.invalid").pathname;
