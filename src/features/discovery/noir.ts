@@ -4,6 +4,7 @@
 // the page's own stylesheets; every rule in that file is scoped to
 // html[data-noir], so it wins over the current look without editing it.
 import { asset } from "./assets.ts";
+import { noirChrome } from "./noir-chrome.ts";
 
 /** Noir's ground colour, for the browser's own chrome (theme-color). */
 export const NOIR_GROUND = "#050506";
@@ -13,9 +14,9 @@ const currentThemeColor = '<meta name="theme-color" content="#000000">';
 const headlinePreload =
   '<link rel="preload" href="/assets/landing/fonts/headline.woff2" as="font" type="font/woff2" crossorigin>';
 
-/** A rendered page's head, as Noir serves it. */
+/** A rendered page as Noir serves it: its head and its chrome. */
 export function noirPage(page: string): string {
-  return page
+  return noirChrome(page)
     .replace(
       currentThemeColor,
       `<meta name="theme-color" content="${NOIR_GROUND}">`,
@@ -23,6 +24,6 @@ export function noirPage(page: string): string {
     .replace(headlinePreload, "")
     .replace(
       "</head>",
-      `<link rel="stylesheet" href="${asset("noir.css")}"></head>`,
+      `<link rel="stylesheet" href="${asset("noir.css")}"><link rel="stylesheet" href="${asset("noir-chrome.css")}"></head>`,
     );
 }

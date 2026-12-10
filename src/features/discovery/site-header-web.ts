@@ -34,6 +34,12 @@ const tabs: [SiteTab, string, string][] = [
   ...sections,
 ];
 
+/** Every tab the bottom bar can mark, and none: what a page can be given. */
+export const siteTabChoices: readonly (SiteTab | null)[] = [
+  null,
+  ...tabs.map(([key]) => key),
+];
+
 // Phones only (public/site-header.css): the main navigation as icon tabs with
 // their names, fixed to the bottom of the screen. Wider screens keep the
 // header's navigation and never show these.
@@ -69,6 +75,23 @@ function pageSearchMarkup({ action, label, query, filters }: PageSearch) {
   return html`<form class="site-page-search" action="${action}" method="get" role="search">${filters.map(([name, value]) => html`<input type="hidden" name="${name}" value="${value}">`)}<label class="sr-only" for="top-search">${label}</label>${searchIcon}<input id="top-search" type="search" name="q" maxlength="80" value="${query}" placeholder="${label}" enterkeyhint="search"><button type="submit" class="sr-only">Search</button></form>`;
 }
 
+/** The logo in the header's home link. */
+export const siteLogoImage = html`<img src="${asset("landing/yaparena-logo.png")}" width="575" height="151" alt="YAP Arena home">`;
+
+/** Every section the header can mark, and none. */
+export const siteSectionChoices: readonly (SiteSection | null)[] = [
+  null,
+  ...sections.map(([key]) => key),
+];
+
+/** The header's navigation, with the current section marked. */
+export function siteNavMarkup(current: SiteSection | null = null) {
+  return html`<nav class="site-nav" aria-label="Main navigation">${sections.map(
+    ([key, href, label]) =>
+      html`<a href="${href}"${key === current ? html` aria-current="page"` : ""}>${label}</a>`,
+  )}</nav>`;
+}
+
 // One grid: logo, nav, search and account on one row; on phones the top row
 // holds the account button, the logo, the page's name or its search, and the
 // balance, and the nav moves to its own tab row under it
@@ -77,10 +100,6 @@ export function siteHeaderMarkup(
   current: SiteSection | null = null,
   { title = null, search = null }: SiteHeaderOptions = {},
 ) {
-  const nav = sections.map(
-    ([key, href, label]) =>
-      html`<a href="${href}"${key === current ? html` aria-current="page"` : ""}>${label}</a>`,
-  );
   // The page's own heading names it for screen readers; this copy is visual.
   const pageTitle =
     title && !search
@@ -93,8 +112,8 @@ export function siteHeaderMarkup(
       : "";
   return html`<header class="site-header" data-site-header data-session="checking" data-avatar-src="${avatarTemplate}"${middle}>
     <div class="container site-header-grid">
-      <a class="site-logo" href="/home"><img src="${asset("landing/yaparena-logo.png")}" width="575" height="151" alt="YAP Arena home"></a>${pageTitle}${search ? pageSearchMarkup(search) : ""}
-      <nav class="site-nav" aria-label="Main navigation">${nav}</nav>
+      <a class="site-logo" href="/home">${siteLogoImage}</a>${pageTitle}${search ? pageSearchMarkup(search) : ""}
+      ${siteNavMarkup(current)}
       <form class="arena-header-search" action="/debates" method="get" role="search" data-header-search><label class="sr-only" for="header-search">Search debates</label>${searchIcon}<input id="header-search" type="search" name="q" maxlength="80" placeholder="Search debates…"><button type="submit" class="sr-only">Search</button></form>
       <a class="header-search-toggle" href="/debates#debate-search" data-header-search-toggle aria-label="Search debates"><span class="icon-search">${searchIcon}</span><svg class="icon-close" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></a>
       <div class="arena-header-account">

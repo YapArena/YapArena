@@ -1,0 +1,546 @@
+/* The Noir identity's chrome (docs/decisions/0019-noir-identity.md): the top
+   bar with the lockup, the tabs, the footer, the cookie choice and the queue
+   pill. Loaded after noir.css, only when NOIR_UI_ENABLED is on; every rule is
+   scoped to html[data-noir].
+
+   Three layouts, on the app's own breakpoints. Phones (under 600 px): the top
+   bar and the tabs along the bottom. From 600 px: the tabs become a 68 px
+   rail down the left. From 1200 px: they become a 248 px column under a top
+   bar that runs the full width. The debate page has no tabs: its top bar
+   carries the navigation. */
+html[data-noir] {
+  --noir-top: 65px;
+  --noir-rail: 0px;
+  --noir-tabs: 61px;
+  scroll-padding-top: calc(
+    var(--noir-top) + env(safe-area-inset-top, 0px) + 8px
+  );
+}
+@media (max-width: 599px) {
+  html[data-noir] {
+    --noir-top: 57px;
+  }
+}
+@media (min-width: 600px) and (max-width: 1199px) {
+  html[data-noir]:has(body > .site-tabbar) {
+    --noir-rail: calc(68px + env(safe-area-inset-left, 0px));
+  }
+}
+@media (min-width: 1200px) {
+  html[data-noir]:has(body > .site-tabbar) {
+    --noir-rail: 248px;
+  }
+}
+
+/* The skip link shows above the top bar. */
+html[data-noir] .skip-link {
+  z-index: 30;
+}
+
+/* ---- The top bar ------------------------------------------------------ */
+/* It stays at the top of the page while the page scrolls. The frosted plate
+   is a layer of its own, so the account drawer and the menus inside the bar
+   are still placed against the screen. */
+html[data-noir] .site-header {
+  border-bottom-color: var(--noir-line);
+  background: none;
+}
+html[data-noir] body:not(.arena-page) > .site-header {
+  position: sticky;
+  top: 0;
+}
+html[data-noir] .site-header::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: rgba(8, 8, 10, 0.5);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+}
+html[data-noir] :is(.about-emblem, .legal-toc, .settings-nav) {
+  top: calc(var(--noir-top) + var(--space-5));
+}
+html[data-noir] .legal-toc {
+  max-height: calc(100vh - var(--noir-top) - var(--space-6));
+}
+
+/* The lockup: the ring and the wordmark, one drawing each. */
+html[data-noir] .site-header .site-logo {
+  gap: 10px;
+  border-radius: 0;
+  color: var(--noir-text);
+}
+html[data-noir] .noir-mark {
+  flex: none;
+  width: 24px;
+  height: 19.5px;
+}
+html[data-noir] .noir-wordmark {
+  flex: none;
+  width: 112.5px;
+  height: 12px;
+  overflow: visible;
+}
+
+/* With the tabs on the page, the bar runs edge to edge and its own
+   navigation is not shown. */
+html[data-noir] body:has(> .site-tabbar) .site-nav {
+  display: none;
+}
+@media (min-width: 600px) {
+  html[data-noir] body:has(> .site-tabbar) .site-header-grid {
+    width: auto;
+    margin-inline: 0;
+    padding-inline: max(20px, env(safe-area-inset-left, 0px))
+      max(20px, env(safe-area-inset-right, 0px));
+  }
+}
+@media (min-width: 1200px) {
+  html[data-noir] body:has(> .site-tabbar) .site-header-grid {
+    padding-inline: 28px;
+  }
+}
+
+/* The debate page's bar keeps its navigation: mono capitals, the current
+   page underlined in white. */
+html[data-noir] .site-nav a {
+  font-family: var(--noir-mono);
+  font-size: 0.8125rem;
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+html[data-noir] .site-nav a[aria-current="page"] {
+  box-shadow: inset 0 -3px 0 var(--noir-acid);
+}
+html[data-noir] .site-nav a[aria-current="page"]::after {
+  content: none;
+}
+
+/* Search. */
+html[data-noir] :is(.arena-header-search, .site-page-search) input {
+  border-color: var(--noir-ctrl);
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.34);
+}
+html[data-noir] :is(.arena-header-search, .site-page-search) input:hover {
+  border-color: var(--noir-text);
+}
+html[data-noir] .header-search-toggle {
+  border-radius: 6px;
+}
+
+/* Sign in, Retry and the cookie choice's buttons: the kit's cut corner
+   (noir.css), on controls that carry their own classes. */
+html[data-noir]
+  :is(
+    .header-signup,
+    .header-login,
+    .header-retry,
+    .cookie-actions button:not(.cookie-link)
+  ) {
+  --noir-cut: 7px;
+  --noir-fill: var(--noir-solid);
+  --noir-edge: var(--noir-ctrl);
+  border-color: transparent;
+  border-radius: 0;
+  background:
+    linear-gradient(var(--noir-edge), var(--noir-edge)) top left / 100% 1px
+      no-repeat,
+    linear-gradient(var(--noir-edge), var(--noir-edge)) top left / 1px 100%
+      no-repeat,
+    linear-gradient(var(--noir-edge), var(--noir-edge)) top right / 1px
+      calc(100% - var(--noir-cut)) no-repeat,
+    linear-gradient(var(--noir-edge), var(--noir-edge)) bottom left /
+      calc(100% - var(--noir-cut)) 1px no-repeat,
+    linear-gradient(
+      135deg,
+      var(--noir-fill) calc(100% - 0.7071 * var(--noir-cut) - 1px),
+      var(--noir-edge) calc(100% - 0.7071 * var(--noir-cut) - 1px)
+        calc(100% - 0.7071 * var(--noir-cut)),
+      transparent calc(100% - 0.7071 * var(--noir-cut))
+    );
+  background-origin: border-box;
+  color: var(--noir-text);
+  font-family: var(--noir-mono);
+  font-size: 0.78125rem;
+  font-weight: 400;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+html[data-noir]
+  :is(
+    .header-signup,
+    .header-login,
+    .header-retry,
+    .cookie-actions button:not(.cookie-link)
+  ):hover {
+  --noir-fill: #1e1e22;
+  --noir-edge: var(--noir-text);
+  border-color: transparent;
+  color: var(--noir-text);
+}
+html[data-noir] :is(.header-signup, .header-login, .header-retry) {
+  padding: 0 14px;
+}
+
+/* The balance: the stash chip. */
+html[data-noir] .arena-wallet-menu > summary {
+  gap: 8px;
+  padding: 0 12px;
+  border-color: var(--noir-ctrl);
+  border-radius: 6px;
+  background: var(--noir-panel);
+}
+html[data-noir] .arena-wallet-menu > summary:hover,
+html[data-noir] .arena-wallet-menu[open] > summary {
+  border-color: var(--noir-acid);
+}
+html[data-noir] .arena-wallet-menu [data-header-balance] {
+  font-family: var(--noir-mono);
+  font-size: 0.875rem;
+  letter-spacing: 0.04em;
+}
+html[data-noir] .header-coin {
+  display: block;
+  width: 18px;
+  height: 18px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f2f2f3' stroke-width='2' stroke-linecap='square'%3E%3Crect x='5' y='5' width='14' height='14'/%3E%3Cpath d='M9 9l3 4 3-4M12 13v3'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+html[data-noir] .header-coin i {
+  display: none;
+}
+html[data-noir] .header-user-menu > summary {
+  border-radius: 6px;
+}
+html[data-noir] .header-avatar.has-initials {
+  border-radius: 4px;
+  font-family: var(--noir-mono);
+  font-weight: 400;
+}
+html[data-noir] :is(.arena-wallet-popover, .header-user-popover) {
+  border-color: var(--noir-ctrl);
+}
+html[data-noir] .arena-wallet-popover > strong[data-header-balance-heading],
+html[data-noir] .header-menu-caption {
+  font-family: var(--noir-mono);
+  font-size: 0.6875rem;
+  font-weight: 400;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+html[data-noir] .header-menu-caption > strong {
+  font-family: var(--noir-body);
+  font-weight: 600;
+  text-transform: none;
+}
+html[data-noir] .header-menu-caption > strong + span {
+  font-family: var(--noir-body);
+  font-size: 0.75rem;
+  text-transform: none;
+}
+html[data-noir] .header-balance-amount {
+  font-family: var(--noir-display);
+  font-weight: 600;
+}
+html[data-noir]
+  :is(.arena-wallet-popover, .header-user-popover)
+  > :is(a, button) {
+  font-weight: 600;
+}
+
+/* Phones: the lockup on the left, then the balance or Sign in and the
+   account button. Explore's search takes a row of its own under them. The
+   page's name is not repeated in the bar. */
+@media (max-width: 599px) {
+  html[data-noir] .site-header[data-site-header] .site-header-grid {
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      "logo . balance me"
+      "middle middle middle middle"
+      "pill pill pill pill"
+      "nav nav nav nav";
+    column-gap: 0;
+  }
+  html[data-noir] .site-header[data-site-header] .site-logo {
+    grid-area: logo;
+    justify-self: start;
+    display: inline-flex;
+  }
+  html[data-noir] .site-page-title {
+    display: none;
+  }
+  html[data-noir] .site-page-search {
+    min-height: 44px;
+    margin-bottom: var(--space-2);
+  }
+  html[data-noir] .header-user-menu {
+    justify-self: end;
+    margin-inline: 4px -4px;
+  }
+  html[data-noir] .arena-page .site-nav {
+    grid-template-columns: repeat(5, 1fr);
+  }
+  /* The account drawer opens from the side its button is on. */
+  html[data-noir] .header-user-menu > .header-user-popover {
+    inset: 0 0 0 auto;
+    padding-inline: var(--space-3)
+      max(var(--space-3), env(safe-area-inset-right, 0px));
+    border-width: 0 0 0 1px;
+    border-radius: var(--radius-card) 0 0 var(--radius-card);
+  }
+}
+@media (max-width: 599px) and (prefers-reduced-motion: no-preference) {
+  html[data-noir] .header-user-menu > .header-user-popover {
+    animation-name: noir-drawer;
+  }
+}
+@keyframes noir-drawer {
+  from {
+    transform: translateX(100%);
+  }
+}
+@media (max-width: 359px) {
+  html[data-noir] .noir-wordmark {
+    width: 93.76px;
+    height: 10px;
+  }
+}
+
+/* ---- The tabs --------------------------------------------------------- */
+html[data-noir] .site-tabbar a {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  color: var(--noir-muted);
+  font-family: var(--noir-mono);
+  font-size: 0.625rem;
+  font-weight: 400;
+  line-height: 1.2;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  text-decoration: none;
+}
+html[data-noir] .site-tabbar a:hover,
+html[data-noir] .site-tabbar a[aria-current="page"] {
+  color: var(--noir-acid);
+}
+html[data-noir] .site-tabbar a[aria-current="page"]::before {
+  content: "";
+  position: absolute;
+  inset: 0 22% auto;
+  height: 2px;
+  background: var(--noir-acid);
+}
+html[data-noir] .site-tabbar a:focus-visible {
+  outline-offset: -3px;
+}
+html[data-noir] .site-tabbar .noir-icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: square;
+  stroke-linejoin: miter;
+}
+/* Call out: a white key with the cut corner. Its name shows in the column. */
+html[data-noir] .site-tabbar .noir-tab-plus > span {
+  --noir-cut: 9px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 48px;
+  height: 42px;
+  background: linear-gradient(
+    135deg,
+    var(--noir-acid) calc(100% - 0.7071 * var(--noir-cut)),
+    transparent calc(100% - 0.7071 * var(--noir-cut))
+  );
+  color: var(--noir-on);
+}
+html[data-noir] .site-tabbar .noir-tab-plus:hover > span {
+  background: linear-gradient(
+    135deg,
+    #d6d6dc calc(100% - 0.7071 * var(--noir-cut)),
+    transparent calc(100% - 0.7071 * var(--noir-cut))
+  );
+}
+html[data-noir] .site-tabbar .noir-tab-plus > span > span {
+  display: none;
+}
+html[data-noir] .site-tabbar .noir-tab-plus[aria-current="page"]::before {
+  content: none;
+}
+
+/* Phones: five tabs along the bottom. The balance in the top bar stands in
+   for Stash. */
+@media (max-width: 599px) {
+  html[data-noir] .site-tabbar {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    border-top-color: var(--noir-line);
+    background: rgba(8, 8, 10, 0.58);
+    -webkit-backdrop-filter: blur(22px);
+    backdrop-filter: blur(22px);
+  }
+  html[data-noir] .site-tabbar a {
+    min-height: 60px;
+  }
+  html[data-noir] .site-tabbar .noir-tab-stash {
+    display: none;
+  }
+  html[data-noir] body:has(> .site-tabbar) {
+    padding-bottom: calc(var(--noir-tabs) + env(safe-area-inset-bottom, 0px));
+  }
+  html[data-noir] body:has(> .site-tabbar) .header-member-actions .queue-pill {
+    bottom: calc(
+      var(--noir-tabs) + env(safe-area-inset-bottom, 0px) + var(--space-2)
+    );
+  }
+  html[data-noir] body:has(> .site-tabbar) .cookie-choice {
+    bottom: calc(
+      var(--noir-tabs) + env(safe-area-inset-bottom, 0px) + var(--space-3)
+    );
+  }
+}
+
+/* From 600 px the tabs stand down the left edge and the page starts beside
+   them. */
+@media (min-width: 600px) {
+  html[data-noir] body:has(> .site-tabbar) {
+    padding-left: var(--noir-rail);
+  }
+  html[data-noir] .site-tabbar {
+    position: fixed;
+    z-index: 25;
+    inset: 0 auto 0 0;
+    display: flex;
+    flex-direction: column;
+    width: var(--noir-rail);
+    border-right: 1px solid var(--noir-line);
+  }
+  html[data-noir] body:has(> .site-tabbar) .cookie-choice {
+    left: calc(var(--noir-rail) + var(--space-4));
+  }
+}
+/* The rail: icons over their names, as on a phone held on its side. */
+@media (min-width: 600px) and (max-width: 1199px) {
+  html[data-noir] .site-tabbar {
+    padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px)
+      env(safe-area-inset-left, 0px);
+    background: rgba(8, 8, 10, 0.58);
+    -webkit-backdrop-filter: blur(22px);
+    backdrop-filter: blur(22px);
+  }
+  html[data-noir] .site-tabbar a {
+    flex: 1;
+    min-height: 44px;
+  }
+  html[data-noir] .site-tabbar a[aria-current="page"]::before {
+    inset: 22% auto 22% 0;
+    width: 2px;
+    height: auto;
+  }
+  html[data-noir] .site-tabbar .noir-tab-stash {
+    display: none;
+  }
+}
+/* The column: under the full-width top bar, each destination on a row, Call
+   out last as a full-width key. */
+@media (min-width: 1200px) {
+  html[data-noir] body:has(> .site-tabbar) > .site-header {
+    margin-left: calc(-1 * var(--noir-rail));
+  }
+  html[data-noir] .site-tabbar {
+    top: calc(var(--noir-top) + env(safe-area-inset-top, 0px));
+    gap: 4px;
+    padding: 18px 14px;
+    overflow-y: auto;
+  }
+  html[data-noir] .site-tabbar a {
+    flex: none;
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 14px;
+    height: 48px;
+    padding: 0 14px;
+    font-size: 0.8125rem;
+    letter-spacing: 0.06em;
+  }
+  html[data-noir] .site-tabbar a:hover,
+  html[data-noir] .site-tabbar a[aria-current="page"] {
+    background: var(--noir-raised);
+    color: var(--noir-text);
+  }
+  html[data-noir] .site-tabbar a[aria-current="page"]::before {
+    inset: 10px auto 10px 0;
+    width: 3px;
+    height: auto;
+  }
+  html[data-noir] .site-tabbar .noir-tab-plus {
+    order: 9;
+    height: auto;
+    margin-top: 14px;
+    padding: 0;
+    background: none;
+  }
+  html[data-noir] .site-tabbar .noir-tab-plus > span {
+    width: 100%;
+    height: 48px;
+  }
+  html[data-noir] .site-tabbar .noir-tab-plus > span > span {
+    display: inline;
+  }
+}
+
+/* ---- Footer, cookie choice, queue pill -------------------------------- */
+html[data-noir] .site-footer {
+  border-top-color: var(--noir-line);
+}
+html[data-noir] .footer-inner {
+  font-family: var(--noir-mono);
+  font-size: 0.71875rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+html[data-noir] .footer-inner > :is(a, button):hover {
+  color: var(--noir-text);
+}
+html[data-noir] .footer-note {
+  font-family: var(--noir-mono);
+  font-size: 0.65625rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+html[data-noir] .cookie-choice {
+  border-color: var(--noir-ctrl);
+  background: var(--noir-solid);
+}
+html[data-noir] .cookie-title {
+  font-weight: 600;
+}
+html[data-noir] .cookie-actions button:not(.cookie-link) {
+  padding: 0 18px;
+}
+
+html[data-noir] .queue-pill {
+  border-color: var(--noir-acid);
+  border-radius: 6px;
+  background: var(--noir-solid);
+  font-family: var(--noir-mono);
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+html[data-noir] .queue-pill-time {
+  font-family: var(--noir-mono);
+  font-size: 1em;
+}
