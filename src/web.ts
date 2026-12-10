@@ -217,6 +217,7 @@ export function createWebServer(
     productionService: config.productionService,
     homepageReferenceEnabled: config.homepageReferenceEnabled,
     firstRun: config.firstRun,
+    noirUi: config.noirUiEnabled,
     applicationOrigin: config.applicationOrigin,
     trustProxy: config.trustProxy,
     requestBodyLimit: config.requestBodyLimit,

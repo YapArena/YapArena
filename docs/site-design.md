@@ -7,6 +7,11 @@ five random colours. The founder approved this site-wide redesign on 2026-10-31 
 from an audit of every page; it ships in five pull requests, starting with this kit, the header and
 the footer. The pages move onto the kit one group at a time.
 
+[Decision 0019](decisions/0019-noir-identity.md) replaces this look with the Noir identity, one
+pull request at a time, behind `NOIR_UI_ENABLED`. This document describes what every page serves
+while that switch is off; with it on, `public/noir.css` gives the tokens, type roles and components
+below their Noir values, listed in the decision.
+
 ## Tokens
 
 `public/site.css` holds the landing's values (see the table in

@@ -189,6 +189,7 @@ export function createApp({
   productionService = false,
   homepageReferenceEnabled = false,
   firstRun = { welcome: false, tips: false },
+  noirUi = false,
   landingFont,
   publicBots,
   topicEndorsement,
@@ -256,6 +257,8 @@ export function createApp({
   homepageReferenceEnabled?: boolean;
   // The first-run guide's switches (FIRST_RUN_WELCOME_ENABLED, FIRST_RUN_TIPS_ENABLED).
   firstRun?: { welcome: boolean; tips: boolean };
+  // The Noir identity's switch (NOIR_UI_ENABLED, Decision 0019).
+  noirUi?: boolean;
   // The licensed landing headline font, read from LANDING_FONT_FILE at startup.
   landingFont?: Buffer;
   publicBots?: ReturnType<typeof createPublicBotRepository>;
@@ -501,6 +504,7 @@ export function createApp({
     matchmakingEnabled: Boolean(matchmaking && identity),
     firstRunWelcome: firstRun.welcome,
     firstRunTips: firstRun.tips,
+    noir: noirUi,
   };
   const recordProductAction = measurement
     ? createProductActionRecorder({ measurement, environment })

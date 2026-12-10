@@ -612,16 +612,19 @@ export function loadConfig(
   // First-run guide (first-run plan PRs 11 and 12), off by default: the
   // welcome screen on the handle pop-up's last step, and the one-time tips on
   // the debate page with the coin menu's two lines. Each is its own switch.
-  const firstRunSwitch = (name: string) => {
+  const onOffSwitch = (name: string) => {
     const value = environment[name] ?? "false";
     if (!["true", "false"].includes(value))
       throw new Error(`${name} must be true or false`);
     return value === "true";
   };
   const firstRun = Object.freeze({
-    welcome: firstRunSwitch("FIRST_RUN_WELCOME_ENABLED"),
-    tips: firstRunSwitch("FIRST_RUN_TIPS_ENABLED"),
+    welcome: onOffSwitch("FIRST_RUN_WELCOME_ENABLED"),
+    tips: onOffSwitch("FIRST_RUN_TIPS_ENABLED"),
   });
+  // The Noir identity (Decision 0019), off by default: with it on, pages carry
+  // data-noir and load noir.css after today's stylesheets. Web only.
+  const noirUiEnabled = onOffSwitch("NOIR_UI_ENABLED");
 
   if (!environments.has(nodeEnvironment)) {
     throw new Error("NODE_ENV must be development, test, or production");
@@ -720,6 +723,7 @@ export function loadConfig(
     matchmaking,
     userStream,
     firstRun,
+    noirUiEnabled,
     liveOutline,
     webPush,
     a4Funding,
