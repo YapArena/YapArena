@@ -27,6 +27,7 @@ import { renderLanding } from "./landing-web.ts";
 import { renderCookies, renderPrivacy, renderTerms } from "./legal-web.ts";
 import { html as markup } from "../../platform/html.ts";
 import { isTopicCategory } from "./topic-categories.ts";
+import type { TopicCategory } from "./topic-categories.ts";
 import { noirPage } from "./noir.ts";
 
 type Repository = ReturnType<typeof createDiscoveryRepository>;
@@ -358,7 +359,10 @@ export function createDiscoveryRouter({
   // what is live, scheduled, and finished with a recording. homeList keeps
   // only debates starting within a day and puts replays still taking answers
   // apart from finished ones.
-  async function homeListData() {
+  // Under the Noir identity (Decision 0019) each debate also carries its
+  // topic's category, for the category chips: one more read, which the page
+  // does without if it fails.
+  async function homeListData(log?: Request["log"]) {
     const read = (status: DebateStatus, limit: number) =>
       discovery.listDebates({ status, limit }).then((list) => list.items);
     const [live, scheduled, ready, replays, finalized] = await Promise.all([
@@ -368,6 +372,17 @@ export function createDiscoveryRouter({
       read("replay", 24),
       read("finalized", 12),
     ]);
+    let categories: Map<string, TopicCategory> | undefined;
+    if (log)
+      try {
+        categories = await discovery.listTopicCategories(
+          [live, scheduled, ready, replays, finalized].flatMap((list) =>
+            list.map((debate) => debate.topic.slug),
+          ),
+        );
+      } catch (error) {
+        log.error({ error }, "home topic categories failed");
+      }
     return homeList(
       {
         live,
@@ -375,7 +390,11 @@ export function createDiscoveryRouter({
         ended: [...replays, ...finalized],
       },
       new Date(),
-      { matchmaking: matchmakingEnabled, avatarUrl: avatarAsset },
+      {
+        matchmaking: matchmakingEnabled,
+        avatarUrl: avatarAsset,
+        ...(categories ? { categories } : {}),
+      },
     );
   }
   router.get("/home", async (request, response) => {
@@ -386,7 +405,12 @@ export function createDiscoveryRouter({
     try {
       return html(
         response,
-        renderHome(origin, await homeListData(), emailFirst, noir),
+        renderHome(
+          origin,
+          await homeListData(noir ? request.log : undefined),
+          emailFirst,
+          noir,
+        ),
       );
     } catch (error) {
       // The page only says discovery is unavailable; the log keeps the cause.

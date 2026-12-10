@@ -20,6 +20,7 @@ import {
   type WaitingRow,
 } from "./home-list-model.ts";
 import { avatarSlot, inscription } from "./kit-web.ts";
+import { TOPIC_CATEGORIES } from "./topic-categories.ts";
 
 const livePixel = html`<span class="live-pixel" aria-hidden="true"></span>`;
 const arrow = html`<span aria-hidden="true">→</span>`;
@@ -183,6 +184,8 @@ const emptyNotes = {
 const noirEmptyNotes = {
   ...emptyNotes,
   replays: html`<div class="state state-quiet home-empty"><h2>${inscription("Nothing on tape yet.")}</h2></div>`,
+  // A category chip with no debate on the home: the prototype's words.
+  category: html`<p class="home-quiet"><span class="home-quiet-mark" aria-hidden="true"></span>Dead air. Nothing matches.</p>`,
 };
 
 // The top slot under Noir. The prototype has no feature card: live debates
@@ -211,8 +214,16 @@ export function homeFeedMarkup(
     html`<h2 class="home-section-title" id="home-top-title">${top.kind === "debate" && top.debate.kind === "live" ? livePixel : ""}${inscription(topTitle(top, noir))}</h2>`;
   if (noir)
     return html`${view.quiet ? html`<p class="home-quiet"><span class="home-quiet-mark" aria-hidden="true"></span>Dead air. Nothing live right now.</p>` : ""}${view.top ? html`<section class="home-section home-top" aria-labelledby="home-top-title">${topHeading(view.top)}${noirTop(view, now, matchmaking)}</section>` : ""}${view.sections.map((part) => section(part, now, true))}${view.empty ? noirEmptyNotes[view.empty] : ""}<a class="text-link home-more" href="/debates">All debates ${arrow}</a>`;
-  return html`${view.quiet ? html`<p class="home-quiet"><span class="home-quiet-mark" aria-hidden="true"></span>Nothing live right now. Live debates show here first.</p>` : ""}${view.top ? html`<section class="home-section home-top" aria-labelledby="home-top-title">${topHeading(view.top)}${topCard(view.top, now, matchmaking)}${view.topRows.length ? html`<ul class="home-rows">${view.topRows.map((debate) => debateRow(debate, now))}</ul>` : ""}</section>` : ""}${view.sections.map((part) => section(part, now))}${view.empty ? emptyNotes[view.empty] : ""}<a class="text-link home-more" href="/debates">All debates ${arrow}</a>`;
+  return html`${view.quiet ? html`<p class="home-quiet"><span class="home-quiet-mark" aria-hidden="true"></span>Nothing live right now. Live debates show here first.</p>` : ""}${view.top ? html`<section class="home-section home-top" aria-labelledby="home-top-title">${topHeading(view.top)}${topCard(view.top, now, matchmaking)}${view.topRows.length ? html`<ul class="home-rows">${view.topRows.map((debate) => debateRow(debate, now))}</ul>` : ""}</section>` : ""}${view.sections.map((part) => section(part, now))}${view.empty && view.empty !== "category" ? emptyNotes[view.empty] : ""}<a class="text-link home-more" href="/debates">All debates ${arrow}</a>`;
 }
+
+// The Noir home's category chips (Decision 0019): every topic category in
+// the founder's order, after the filters in the same row, as the prototype's
+// row. One is chosen at a time, in the browser, from the page's own data.
+const categoryChips = TOPIC_CATEGORIES.map(
+  ([id, name]) =>
+    html`<button class="chip" type="button" data-home-category="${id}" aria-pressed="false">${name}</button>`,
+);
 
 /** The chips' names, with the number each one shows. */
 export function filterLabel(filter: HomeFilter, view: HomeView, noir = false) {
@@ -237,5 +248,5 @@ export function homeListMarkup(
   if (!data.available)
     return html`<div class="container home-list"><h1 class="sr-only">Yap Arena</h1><div class="state home-state"><h2>${inscription("Discovery temporarily unavailable.")}</h2><p>Try again shortly.</p><div class="home-state-actions"><a class="btn btn-secondary" href="/home">Try again</a><a class="btn btn-outline" href="/topics">Explore topics</a></div></div></div>`;
   const now = Date.parse(data.now);
-  return html`<div class="container home-list" data-home-list><h1 class="sr-only">Yap Arena</h1><div class="home-intro" data-home-intro><p>Live video debates. Say whether you agree during each turn's 60-second window.</p><button class="home-intro-close" type="button" data-home-intro-close aria-label="Close the introduction"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button></div>${search}<div class="chips home-chips" role="group" aria-label="Show">${homeFilters.map((filter) => html`<button class="chip" type="button" data-home-filter="${filter}" aria-pressed="${String(filter === view.filter)}">${filterLabel(filter, view, noir)}</button>`)}</div><div class="home-feed" data-home-feed>${homeFeedMarkup(view, now, data.matchmaking, noir)}</div><p class="sr-only" role="status" data-home-status></p></div><template id="home-list-data">${JSON.stringify(data)}</template>`;
+  return html`<div class="container home-list" data-home-list><h1 class="sr-only">Yap Arena</h1><div class="home-intro" data-home-intro><p>Live video debates. Say whether you agree during each turn's 60-second window.</p><button class="home-intro-close" type="button" data-home-intro-close aria-label="Close the introduction"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button></div>${search}<div class="chips home-chips" role="group" aria-label="Show">${homeFilters.map((filter) => html`<button class="chip" type="button" data-home-filter="${filter}" aria-pressed="${String(filter === view.filter)}">${filterLabel(filter, view, noir)}</button>`)}${noir && data.categories ? categoryChips : ""}</div><div class="home-feed" data-home-feed>${homeFeedMarkup(view, now, data.matchmaking, noir)}</div><p class="sr-only" role="status" data-home-status></p></div><template id="home-list-data">${JSON.stringify(data)}</template>`;
 }

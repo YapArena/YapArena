@@ -122,6 +122,16 @@ html[data-noir] .home-chips {
     1px no-repeat;
 }
 
+/* With the category chips the line is longer than a phone. A browser does
+   not scroll to a focused chip that is partly in view, so with the keyboard
+   on a chip the line snaps to it (as the live cards do). */
+html[data-noir] .home-chips:has(.chip:focus-visible) {
+  scroll-snap-type: x mandatory;
+}
+html[data-noir] .home-chips .chip:focus-visible {
+  scroll-snap-align: center;
+}
+
 html[data-noir] .home-feed {
   gap: 20px;
 }

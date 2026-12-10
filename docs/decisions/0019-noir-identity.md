@@ -138,9 +138,16 @@ the tests rely on stays. Live, Explore and the topic pages change in their style
   cannot be loaded.
 - **No intro.** The line "Live video debates. Say whether you agree…" is not shown: the prototype
   has none. Its markup stays, hidden, for the script that closes it.
-- **Chips.** Home's are the app's own filters (All, Soon, On tape) on one line that scrolls, closed
-  by a hairline. The prototype's category chips are not on Home: its list carries no category, and
-  adding one is a server data change. `/topics` has the app's real categories, on the same chips.
+- **Chips.** One line that scrolls, closed by a hairline: the app's own filters (All, Soon, On
+  tape), then the prototype's category chips, every topic category in the founder's order (the
+  list `/topics` shows, so "Other" is there too). One chip is chosen at a time. A category shows
+  All's list for that category alone, and choosing it again goes back to All; one with nothing
+  reads "Dead air. Nothing matches." The filter runs in the browser on the data the page already
+  holds, with no new request. For it, the Noir home reads each listed topic's category in one more
+  database read (`listTopicCategories`, no migration), and carries it in the page's data; if that
+  read fails the page shows without the category chips. The people waiting in the queue are not
+  listed under a category: their topics come without one. The prototype's arrows at the ends of
+  the row are not built (they need a script).
 - **Live cards.** Every live debate is the prototype's card: two halves, each filled by that
   side's avatar, large and pixelated, with the speaker's name and side arrow (up for side A, down
   for side B) at the bottom; the Live tag top left; then the question, and its topic when that is
