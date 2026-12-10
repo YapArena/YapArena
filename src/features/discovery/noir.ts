@@ -35,9 +35,15 @@ export function noirStylesheets(path: string | null): string[] {
   return ["noir.css", "noir-chrome.css", "noir-pit.css", area];
 }
 
+// The error pages (web.ts) name a page to go back to as their canonical
+// link, such as /debates for a bad request, but take the error page's styles.
+const errorPage = '<section class="container error-page">';
+
 /** A rendered page as Noir serves it: its head and its chrome. */
 export function noirPage(page: string): string {
-  const links = noirStylesheets(canonicalPath(page))
+  const links = noirStylesheets(
+    page.includes(errorPage) ? null : canonicalPath(page),
+  )
     .map((name) => `<link rel="stylesheet" href="${asset(name)}">`)
     .join("");
   return noirChrome(page)

@@ -28,6 +28,10 @@ import {
   siteNavMarkup,
   siteTabBarMarkup,
 } from "../dist/features/discovery/site-header-web.js";
+import {
+  renderInvalidRequest,
+  renderNotFound,
+} from "../dist/features/discovery/web.js";
 import { createLogger } from "../dist/platform/logger.js";
 
 const publicFile = (name) => new URL(`../public/${name}`, import.meta.url);
@@ -271,6 +275,15 @@ describe("the Noir switch", () => {
       [null, "noir-pages.css"],
     ])
       assert.deepEqual(noirStylesheets(path), [...shared, part], `${path}`);
+    // The error pages take theirs whatever page they point back to.
+    for (const page of [
+      renderNotFound("https://arena.example"),
+      renderInvalidRequest("https://arena.example"),
+    ]) {
+      const served = noirPage(page.toString());
+      assert.match(served, /noir-pages\.css/);
+      assert.doesNotMatch(served, /noir-home\.css/);
+    }
     // Every stylesheet a page can take exists, and none is left unlinked.
     assert.deepEqual(noirSheets, [
       "noir-account.css",
