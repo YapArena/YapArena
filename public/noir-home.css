@@ -60,8 +60,10 @@ html[data-noir] .section-title {
 }
 
 /* ---- Home ------------------------------------------------------------- */
+/* The list fills the content area, as the prototype's does. */
 html[data-noir] .home-list {
   gap: 12px;
+  max-width: none;
   padding-top: 12px;
 }
 @media (min-width: 1200px) {
@@ -70,17 +72,10 @@ html[data-noir] .home-list {
     padding-top: 20px;
   }
 }
+/* The prototype's Home opens on the search: the intro is not shown. Its
+   markup stays for frontend/home-list.ts, which still finds and hides it. */
 html[data-noir] .home-intro {
-  border-color: var(--noir-line);
-  border-radius: 6px;
-  background: var(--noir-panel);
-}
-html[data-noir] .home-intro p {
-  font-size: 0.8125rem;
-  line-height: 1.45;
-}
-html[data-noir] .home-intro-close {
-  border-radius: 6px;
+  display: none;
 }
 
 /* The search entry: the kit's field, as wide as the list. From 600 px the
@@ -137,6 +132,14 @@ html[data-noir] .home-section-title {
   color: var(--noir-muted);
   font-size: 0.75rem;
   letter-spacing: 0.1em;
+}
+/* Above the live cards the prototype prints no label: each card carries
+   its own Live tag. The heading stays for a screen reader. */
+html[data-noir] .home-section-title:has(+ .home-cards) {
+  position: absolute;
+}
+html[data-noir] .home-section-title:has(+ .home-cards) > [aria-hidden="true"] {
+  display: none;
 }
 html[data-noir] .home-quiet {
   margin-bottom: -8px;
@@ -225,8 +228,9 @@ html[data-noir] .home-row-copy > .home-row-meta ~ .home-row-meta {
   grid-area: when;
 }
 /* Who is debating, on one line: the names and the topic shorten with an
-   ellipsis, and the live pixel and a Demo label always show. */
-html[data-noir] .home-row-copy > .home-row-meta:nth-child(2) {
+   ellipsis, and the live pixel and a Demo label always show. A row for
+   people waiting in the queue has no pair, and keeps its whole line. */
+html[data-noir] .home-pair ~ .home-row-copy > .home-row-meta:nth-child(2) {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -234,12 +238,13 @@ html[data-noir] .home-row-copy > .home-row-meta:nth-child(2) {
   overflow: hidden;
   white-space: nowrap;
 }
-html[data-noir] .home-row-copy > .home-row-meta:nth-child(2) > * {
+html[data-noir] .home-pair ~ .home-row-copy > .home-row-meta:nth-child(2) > * {
   flex: none;
   margin: 0;
 }
 html[data-noir]
-  .home-row-copy
+  .home-pair
+  ~ .home-row-copy
   > .home-row-meta:nth-child(2)
   > span:not([class]) {
   flex: 0 1 auto;
@@ -287,6 +292,196 @@ html[data-noir] .home-when {
   border: 0;
   border-radius: 0;
   font-size: 1.0625rem;
+  font-variant-numeric: tabular-nums;
+}
+/* A finished debate: the share who said yes, as the prototype's figure. */
+html[data-noir] .home-figure {
+  grid-area: action;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  min-width: 58px;
+}
+html[data-noir] .home-figure .num {
+  font-family: var(--noir-display);
+  font-size: 1.3125rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+}
+html[data-noir] .home-figure-note {
+  color: var(--noir-muted);
+  font-family: var(--noir-mono);
+  font-size: 0.71875rem;
+  letter-spacing: 0.08em;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+/* Live debates: the prototype's live card. Two halves, each filled by that
+   side's avatar, large and pixelated, with the speaker's name and side at
+   the bottom; the Live tag over them; then the question and its topic. On
+   phones the cards are one line that scrolls sideways and snaps; a single
+   card takes the whole line. */
+html[data-noir] .home-cards {
+  display: flex;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  overflow-x: auto;
+  list-style: none;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+html[data-noir] .home-cards::-webkit-scrollbar {
+  display: none;
+}
+html[data-noir] .home-cards > li {
+  display: flex;
+  flex: 0 0 min(82%, 26rem);
+  min-width: 0;
+  scroll-snap-align: center;
+}
+html[data-noir] .home-cards > li:only-child {
+  flex-basis: 100%;
+}
+/* A browser does not scroll to a focused link that is partly in view. With
+   the keyboard on a card, it is the line's only snap point, so the line
+   settles on it. Touch and mouse never match :focus-visible here. */
+html[data-noir] .home-cards:has(:focus-visible) > li:not(:has(:focus-visible)) {
+  scroll-snap-align: none;
+}
+html[data-noir] .home-card {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  overflow: hidden;
+  border: 1px solid var(--noir-line);
+  border-radius: 10px;
+  background: var(--noir-panel);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  color: var(--noir-text);
+  text-decoration: none;
+}
+html[data-noir] .home-card:hover {
+  border-color: var(--noir-ctrl);
+}
+/* The scrolling line clips what leaves it, so the ring sits inside. */
+html[data-noir] .home-card:focus-visible {
+  outline-offset: -2px;
+}
+html[data-noir] .home-stage {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: #000;
+}
+html[data-noir] .home-cam {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  min-width: 0;
+  overflow: hidden;
+  background: radial-gradient(90% 80% at 50% 42%, #16241d, #050506 82%);
+  background: radial-gradient(
+    90% 80% at 50% 42%,
+    color-mix(in srgb, var(--noir-yes) 28%, #16161c),
+    #050506 82%
+  );
+}
+html[data-noir] .home-cam ~ .home-cam {
+  background: radial-gradient(90% 80% at 50% 42%, #3a1c20, #050506 82%);
+  background: radial-gradient(
+    90% 80% at 50% 42%,
+    color-mix(in srgb, var(--noir-no) 28%, #16161c),
+    #050506 82%
+  );
+}
+html[data-noir] .home-cam .avatar-slot {
+  width: auto;
+  height: 80%;
+  aspect-ratio: 1;
+  margin-bottom: -3%;
+  border-radius: 0;
+  background: none;
+}
+html[data-noir] .home-cam .avatar-img {
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  image-rendering: pixelated;
+}
+html[data-noir] .home-cam .avatar-initials {
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  background: none;
+  color: var(--noir-text);
+  font-family: var(--noir-display);
+  font-size: 3rem;
+  font-weight: 600;
+}
+html[data-noir] .home-cam-name {
+  position: absolute;
+  bottom: 7px;
+  left: 8px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100% - 16px);
+  font-size: 0.8125rem;
+  line-height: 1.2;
+  text-shadow: 0 1px 5px rgba(0, 0, 0, 0.9);
+}
+html[data-noir] .home-cam ~ .home-cam .home-cam-name {
+  right: 8px;
+  left: auto;
+}
+html[data-noir] .home-cam-name b {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+html[data-noir] .home-side {
+  flex: none;
+  width: 11px;
+  height: 11px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: square;
+  stroke-width: 2.6;
+}
+html[data-noir] .home-side-a {
+  color: var(--noir-yes);
+}
+html[data-noir] .home-side-b {
+  color: var(--noir-no);
+}
+html[data-noir] .home-stage .tag {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 1;
+}
+html[data-noir] .home-card-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px 14px;
+}
+html[data-noir] .home-card-title {
+  font-family: var(--noir-body);
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.25;
 }
 /* The button inside a row lights up with it, keeping its cut corner. */
 html[data-noir] .home-row:hover .btn-outline {
@@ -303,13 +498,18 @@ html[data-noir] .home-row:hover .btn-outline {
     );
   }
   html[data-noir] .home-chips,
-  html[data-noir] .home-rows {
+  html[data-noir] .home-rows,
+  html[data-noir] .home-cards {
     margin-inline: calc(-1 * var(--noir-edge-gap));
   }
   html[data-noir] .home-chips {
     padding-inline: var(--noir-edge-gap);
     background-position: 0 100%;
     background-size: 100% 1px;
+  }
+  html[data-noir] .home-cards {
+    padding-inline: var(--noir-edge-gap);
+    scroll-padding-inline: var(--noir-edge-gap);
   }
   html[data-noir] .home-row {
     padding-inline: var(--noir-edge-gap);
@@ -326,11 +526,31 @@ html[data-noir] .home-row:hover .btn-outline {
 }
 @media (min-width: 1200px) {
   html[data-noir] .home-row {
+    column-gap: 20px;
     min-height: 72px;
     padding-block: 14px;
   }
   html[data-noir] .home-row-title {
     font-size: 1rem;
+  }
+  /* A computer: the live cards two to a row. */
+  html[data-noir] .home-cards {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    overflow: visible;
+  }
+  html[data-noir] .home-card:focus-visible {
+    outline-offset: 3px;
+  }
+  html[data-noir] .home-card-copy {
+    padding: 14px 18px 18px;
+  }
+  html[data-noir] .home-card-title {
+    font-size: 1.125rem;
+  }
+  html[data-noir] .home-cam-name {
+    font-size: 0.875rem;
   }
 }
 

@@ -70,16 +70,24 @@ if (root && template) {
   let follows = new Set<string>();
   let waiting: WaitingTopic[] = [];
   let filter: HomeFilter = "all";
+  // The Noir identity (Decision 0019) marks the page; the feed is then drawn
+  // as the server drew it, in the prototype's parts and words.
+  const noir = document.documentElement.hasAttribute("data-noir");
 
   function render() {
     const view = homeView(data, follows, waiting, filter);
     const focused =
       document.activeElement?.closest<HTMLElement>("[data-home-key]")?.dataset
         .homeKey;
-    feed.innerHTML = homeFeedMarkup(view, now(), data.matchmaking).toString();
+    feed.innerHTML = homeFeedMarkup(
+      view,
+      now(),
+      data.matchmaking,
+      noir,
+    ).toString();
     for (const chip of chips) {
       const name = chip.dataset.homeFilter as HomeFilter;
-      chip.textContent = filterLabel(name, view);
+      chip.textContent = filterLabel(name, view, noir);
       chip.setAttribute("aria-pressed", String(name === filter));
     }
     if (focused)

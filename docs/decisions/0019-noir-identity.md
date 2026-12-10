@@ -121,36 +121,58 @@ request), and the landing's own header.
 
 ## Home, Live and Explore
 
-Built in pull request 7 (`public/noir-home.css`; `tests/noir-home.test.js`). It covers `/home`,
-`/live`, `/debates`, `/topics` and `/topics/:slug`. The reference is the prototype's Home ("The
-Tape"); the prototype has no Live list, Explore or topic page, so those take the same parts.
+Built in pull request 7 (`public/noir-home.css`, `src/features/discovery/home-list-view.ts`;
+`tests/noir-home.test.js`). It covers `/home`, `/live`, `/debates`, `/topics` and `/topics/:slug`.
+The reference is the prototype's Home ("The Tape"); the prototype has no Live list, Explore or topic
+page, so those take the same parts.
 
-- **Search on Home.** The one change to a page's markup: Home takes the prototype's search field
-  between the intro and the chips. It is the app's own form (`GET /debates?q=`, the address the
-  header's search and Explore's use), so a search from Home lands on Explore's debates. From
-  600 px the top bar's search is not shown on Home, where it would be the same form twice; it
-  stays on every other page. The field is left out when the list cannot be loaded.
-- **Chips.** Home's are the app's own filters (All, Soon, Replays) on one line that scrolls, closed
-  by a hairline. The prototype's category chips are not on Home: its list carries no category.
-  `/topics` has the app's real categories, on the same chips.
-- **Rows.** Home's lists are flat rows divided by hairlines, not boxes: the question (two lines at
-  most), who is debating on one line that shortens, and the way in (Watch, Answer or the
-  countdown) at the right. On phones they run to the screen's edges.
-- **Cards.** A debate on Live, Explore and a topic page is the prototype's live card: the
-  picture, the question, then mono lines for the topic and both speakers. A topic is the kit's
-  panel. The live tag is white; orange stays the mic's.
+Home is drawn by the server and again by `frontend/home-list.ts` from one shared view. Under Noir
+both draw it with a `noir` flag (the browser reads the page's `data-noir` mark), so Home's markup
+and words can follow the prototype while every key, section, heading and countdown the script and
+the tests rely on stays. Live, Explore and the topic pages change in their stylesheet only.
+
+- **Search on Home.** Home opens on the prototype's search field. It is the app's own form
+  (`GET /debates?q=`, the address the header's search and Explore's use), so a search from Home
+  lands on Explore's debates. From 600 px the top bar's search is not shown on Home, where it
+  would be the same form twice; it stays on every other page. The field is left out when the list
+  cannot be loaded.
+- **No intro.** The line "Live video debates. Say whether you agree…" is not shown: the prototype
+  has none. Its markup stays, hidden, for the script that closes it.
+- **Chips.** Home's are the app's own filters (All, Soon, On tape) on one line that scrolls, closed
+  by a hairline. The prototype's category chips are not on Home: its list carries no category, and
+  adding one is a server data change. `/topics` has the app's real categories, on the same chips.
+- **Live cards.** Every live debate is the prototype's card: two halves, each filled by that
+  side's avatar, large and pixelated, with the speaker's name and side arrow (up for side A, down
+  for side B) at the bottom; the Live tag top left; then the question, and its topic when that is
+  not the question again. The card is the link and has no key, and no label is printed above the
+  cards (the heading stays for a screen reader). On phones the cards are one line that scrolls
+  sideways and snaps, and settles on the card the keyboard is on; on a computer they sit two to a
+  row. **Not on the card:** the
+  percentage, the bar, "watching", the window and its clock, and who is speaking. Home's live data
+  has no share, count, window or speaker, and nothing is shown in their place.
+- **Rows.** Everything else is a flat row divided by hairlines: the question (two lines at most),
+  who is debating on one line that shortens, and a figure at the right. A finished debate's figure
+  is the share who said yes in its latest revealed window, in the display face; a debate starting
+  soon keeps its countdown; a replay still taking answers keeps its Answer key. A top debate that
+  is not live is the first row under its title, not a card. No sparkline: there is no series.
+- **Words**, where the prototype names the same thing: a replay is "on tape" (the chip, the
+  section titles "On tape, answers open" and "On tape", "Nothing on tape yet."), a turn is a
+  "window", a live card reads "Step into the room" and a finished row "Roll the tape" to a screen
+  reader, and nothing live is "Dead air. Nothing live right now." Answer, Argue for and Argue
+  against, "Starting soon", "Someone's waiting" and the countdowns are the app's: the prototype has
+  no word for them.
+- **Width.** Home fills the content area, as the prototype's does; the search is 560 px wide on a
+  computer. The call panel at the right is not built: Home has no answer controls.
+- **Cards on Live, Explore and a topic page.** A debate is the prototype's live card: the picture,
+  the question, then mono lines for the topic and both speakers. A topic is the kit's panel. The
+  live tag is white; orange stays the mic's.
 - **Empty and error states** are plain words on the ground, with no dashed box and no emblem.
 - **Controls.** Debates/Topics, the chart's range and Follow are squared keys; the chosen one is
   ringed in white. The side you queued for on a topic page is the white cut-corner key.
 - **Breakpoints** are the app's, 600 px and 1200 px.
 
-Home's feed is drawn by the server and again by `frontend/home-list.ts` from one shared function,
-so its markup and wording are today's and only its look changes.
-
-Not built, because the page's data or scripts do not have it: the search bar that slides away on
-scroll, video inside Home's cards, a percentage and a sparkline on each row, the call sheet beside
-the list on a computer, "calls riding", and a sideways carousel of live cards. The feed's wording
-(Watch, Answer, the section names) is the app's, not the prototype's.
+Not built: the search bar that slides away on scroll (it needs a script), video inside Home's
+cards (Home has no media), and "calls riding".
 
 ## Tokens
 

@@ -1,9 +1,10 @@
 // Home, Live, Explore and the topic pages under the Noir identity (Decision
-// 0019). Their look comes from public/noir-home.css alone, but for one thing:
-// Home takes a search entry, the app's own GET form to /debates. These tests
-// hold that entry to today's address and parameter, and prove everything else
-// on the five pages (every id, data attribute, link and name) is still
-// today's.
+// 0019). Live, Explore and the topic pages take their look from
+// public/noir-home.css alone. Home also takes a search entry (the app's own
+// GET form to /debates) and its feed in the prototype's parts and words: live
+// cards, a figure on finished rows, "on tape". These tests hold the entry to
+// today's address and parameter, prove every id, data attribute and link of
+// today's pages is kept, and that nothing changes while the switch is off.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
@@ -24,8 +25,13 @@ import {
   emptyHomeList,
   homeList,
   homeView,
+  withWindows,
 } from "../dist/features/discovery/home-list-model.js";
-import { homeListMarkup } from "../dist/features/discovery/home-list-view.js";
+import {
+  filterLabel,
+  homeFeedMarkup,
+  homeListMarkup,
+} from "../dist/features/discovery/home-list-view.js";
 import {
   siteLogoImage,
   siteNavMarkup,
@@ -87,7 +93,7 @@ const debates = [
   }),
   debateWith("soon-debate", "Should voting be mandatory?", { speakerB: null }),
   debateWith("replay-debate", "Is remote work better than the office?", {
-    status: "replay_ready",
+    status: "replay",
     liveStartedAt: new Date("2026-09-30T10:00:00Z"),
     liveEndedAt: new Date("2026-09-30T10:30:00Z"),
   }),
@@ -235,20 +241,46 @@ describe("Home's search entry under Noir", () => {
     );
   });
 
-  it("is all that changes in Home's body", async (context) => {
+  it("comes with the feed in Noir's parts, and nothing else on the page changes", async (context) => {
     sameInstant(context);
     const before = await page(appWith({}), "/home");
     const after = await page(appWith({ noirUi: true }), "/home");
     assert.equal(after.status, before.status);
-    assert.equal(
+    // The page in three parts: up to the feed, the feed, and the rest.
+    const open = '<div class="home-feed" data-home-feed>';
+    const close = '</div><p class="sr-only" role="status" data-home-status>';
+    const parts = (text) => {
+      const start = text.indexOf(open) + open.length;
+      const end = text.indexOf(close);
+      assert.ok(start > open.length && end > start);
+      return [text.slice(0, start), text.slice(start, end), text.slice(end)];
+    };
+    const [head, feed, rest] = parts(before.text.replace(headlinePreload, ""));
+    const [noirHead, noirFeed, noirRest] = parts(
       undone(after.text.replace(search, ""), "/home", "home", null, "home"),
-      before.text.replace(headlinePreload, ""),
     );
-    // So every hook the Home module and the tests look for is still there,
-    // in today's order, with the entry's own added.
-    const kept = hooks(before.text);
-    const now = hooks(after.text);
-    assert.ok(kept.length > 20);
+    // Around the feed, only one chip's name differs; the data the browser
+    // module redraws from is the same.
+    assert.equal(noirHead.replace(">On tape · 1<", ">Replays · 1<"), head);
+    assert.notEqual(noirHead, head);
+    assert.equal(noirRest, rest);
+    assert.match(rest, /<template id="home-list-data">/);
+    assert.notEqual(noirFeed, feed);
+    assert.match(noirFeed, /<ul class="home-cards"><li><a class="home-card"/);
+    assert.doesNotMatch(feed, /home-card/);
+    // Every id, data attribute, link and form field of today's page is still
+    // there, as many times.
+    const count = (list) => {
+      const counts = new Map();
+      for (const hook of list.filter((entry) =>
+        /^(id|data-|href|action|name|for)/.test(entry),
+      ))
+        counts.set(hook, (counts.get(hook) ?? 0) + 1);
+      return counts;
+    };
+    const kept = count(hooks(before.text));
+    const now = count(hooks(after.text));
+    assert.ok(kept.size > 15);
     for (const hook of [
       "data-home-list=",
       "data-home-intro=",
@@ -258,25 +290,24 @@ describe("Home's search entry under Noir", () => {
       "data-home-filter=replays",
       "data-home-status=",
       "data-home-feed=",
-      "data-home-key=33333333-3333-4333-8333-",
-      "data-home-countdown=",
+      `data-home-key=${debates[0].id}`,
+      `data-home-key=${debates[1].id}`,
+      `data-home-key=${debates[2].id}`,
+      "data-home-countdown=start",
+      "data-home-countdown=close",
+      "data-home-section=soon",
+      "id=home-top-title",
       "id=home-list-data",
       "href=/debates/live-debate",
       "href=/debates",
     ])
-      assert.ok(
-        kept.some((entry) => entry.startsWith(hook)),
-        `today's page has ${hook}`,
-      );
-    assert.deepEqual(
-      now.filter((hook) => !hooks(`<main>${search}</main>`).includes(hook)),
-      kept.filter((hook) => !hooks(`<main>${search}</main>`).includes(hook)),
-    );
-    assert.deepEqual(hooks(`<main>${search}</main>`), [
+      assert.ok(kept.has(hook), `today's page has ${hook}`);
+    for (const [hook, times] of kept)
+      assert.ok((now.get(hook) ?? 0) >= times, `Noir keeps ${hook}`);
+    // What Noir adds is the entry's own.
+    assert.deepEqual([...now.keys()].filter((hook) => !kept.has(hook)).sort(), [
       "action=/debates",
-      "role=search",
       "for=home-search",
-      "aria-hidden=true",
       "id=home-search",
       "name=q",
     ]);
@@ -317,16 +348,305 @@ describe("Home's search entry under Noir", () => {
     const view = homeView(data, new Set(), []);
     const plain = homeListMarkup(data, view).toString();
     assert.equal(homeListMarkup(data, view, "").toString(), plain);
-    assert.doesNotMatch(plain, /home-search/);
+    assert.doesNotMatch(plain, /home-search|home-card|On tape/);
     const entry = html`<form class="home-search"></form>`;
     const withEntry = homeListMarkup(data, view, entry).toString();
-    assert.equal(withEntry.replace(entry.toString(), ""), plain);
+    // The entry sits between the intro and the chips, and brings the feed
+    // and the chips in Noir's words.
+    assert.ok(
+      withEntry.includes(
+        `</button></div>${entry}<div class="chips home-chips" role="group" aria-label="Show">`,
+      ),
+    );
+    assert.ok(
+      withEntry.includes(
+        `<div class="home-feed" data-home-feed>${homeFeedMarkup(view, now.getTime(), false, true)}</div>`,
+      ),
+    );
+    assert.match(withEntry, />On tape · 1<\/button>/);
     // The unavailable state takes none.
     const down = emptyHomeList(now, false);
     assert.equal(
       homeListMarkup(down, homeView(down, new Set(), []), entry).toString(),
       homeListMarkup(down, homeView(down, new Set(), [])).toString(),
     );
+  });
+});
+
+describe("Home's feed under Noir", () => {
+  const now = new Date("2026-10-01T12:00:00Z");
+  const at = now.getTime();
+  const second = debateWith("live-two", "Public topic", {
+    status: "live",
+    liveStartedAt: new Date("2026-10-01T11:55:00Z"),
+    isDemo: true,
+  });
+  const finished = debateWith("fed-debate", "Should voting be mandatory?", {
+    status: "finalized",
+    liveStartedAt: new Date("2026-09-20T10:00:00Z"),
+    liveEndedAt: new Date("2026-09-20T10:30:00Z"),
+  });
+  const listOf = (sources) =>
+    homeList({ live: [], scheduled: [], ended: [], ...sources }, now, {
+      matchmaking: true,
+      avatarUrl: (id) => `/assets/avatars/${id}.svg`,
+    });
+  // Two live debates, one starting soon, a replay taking answers and a
+  // finished debate whose sixth window is revealed at 58% yes.
+  const busy = withWindows(
+    listOf({
+      live: [debates[0], second],
+      scheduled: [debates[1]],
+      ended: [debates[2], finished],
+    }),
+    new Map([
+      [
+        finished.id,
+        {
+          serverNow: now.toISOString(),
+          revealMode: "per_round",
+          revealAt: null,
+          windows: [
+            {
+              turnNumber: 6,
+              state: "settled",
+              pricing: { share: { n: "58", d: "100" } },
+            },
+          ],
+        },
+      ],
+    ]),
+  );
+  const waiting = [
+    {
+      slug: topic.slug,
+      title: topic.title,
+      sideALabel: topic.sideALabel,
+      sideBLabel: topic.sideBLabel,
+      waiting: { sideA: 2, sideB: 0 },
+    },
+  ];
+  const view = homeView(busy, new Set(), waiting);
+  const plain = homeFeedMarkup(view, at, true).toString();
+  const noir = homeFeedMarkup(view, at, true, true).toString();
+  const all = (text, pattern) =>
+    [...text.matchAll(pattern)].map(([, value]) => value).sort();
+
+  it("is today's feed unless Noir asks for it", () => {
+    assert.equal(homeFeedMarkup(view, at, true, false).toString(), plain);
+    assert.doesNotMatch(
+      plain,
+      /home-card|home-figure|On tape|Roll the tape|Step into the room|Dead air/,
+    );
+    assert.notEqual(noir, plain);
+  });
+
+  it("keeps every key, section, heading and countdown of today's feed", () => {
+    for (const pattern of [
+      /data-home-key="([^"]*)"/g,
+      /data-home-section="([^"]*)"/g,
+      /data-home-countdown="([^"]*)"/g,
+      / id="([^"]*)"/g,
+      / href="([^"]*)"/g,
+      /aria-labelledby="([^"]*)"/g,
+      /<time class="num" datetime="([^"]*)"/g,
+    ]) {
+      assert.ok(all(plain, pattern).length > 0, `${pattern}`);
+      assert.deepEqual(all(noir, pattern), all(plain, pattern), `${pattern}`);
+    }
+  });
+
+  it("draws every live debate as the prototype's card, the top one first", () => {
+    assert.equal(noir.match(/<ul class="home-cards">/g).length, 1);
+    const cards = noir.match(/<li><a class="home-card".*?<\/a><\/li>/g);
+    assert.equal(cards.length, 2);
+    assert.match(
+      cards[0],
+      new RegExp(
+        `^<li><a class="home-card" href="/debates/live-debate" data-home-key="${debates[0].id}">`,
+      ),
+    );
+    assert.match(cards[1], /href="\/debates\/live-two"/);
+    // Two halves: each side's avatar, its speaker's name and its arrow (up
+    // for side A, down for side B), with "vs" between them for a screen
+    // reader; then the Live tag.
+    assert.ok(
+      cards[0].includes(
+        '<span class="home-stage"><span class="home-cam"><span class="avatar-slot" style="--avatar-size:96px" aria-hidden="true"><img class="avatar-img" src="/assets/avatars/yap-owl.svg" alt=""></span><span class="home-cam-name"><b>Alex Public</b><svg class="home-side home-side-a" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 9 6 3l4 6"></path></svg></span></span><span class="sr-only"> vs </span><span class="home-cam"><span class="avatar-slot" style="--avatar-size:96px" aria-hidden="true"><img class="avatar-img" src="/assets/avatars/yap-frog.svg" alt=""></span><span class="home-cam-name"><b>Sam Rivera</b><svg class="home-side home-side-b" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 3l4 6 4-6"></path></svg></span></span><span class="tag tag-live"><span class="live-pixel" aria-hidden="true"></span>Live</span></span>',
+      ),
+    );
+    // Then the question, its topic when that adds something, and the way in
+    // as words for a screen reader: the card is the link and has no key.
+    assert.ok(
+      cards[0].includes(
+        '<span class="home-card-copy"><span class="home-card-title">Should cities ban cars downtown?</span><span class="home-row-meta"><span>Public topic</span></span><span class="sr-only">Step into the room</span></span></a></li>',
+      ),
+    );
+    // A question that is its topic's title is not printed twice; a demo
+    // keeps its label.
+    assert.ok(
+      cards[1].includes(
+        '<span class="home-card-title">Public topic</span><span class="home-row-meta"> <span class="tag tag-quiet">Demo</span></span><span class="sr-only">Step into the room</span>',
+      ),
+    );
+    for (const card of cards) assert.doesNotMatch(card, /class="btn|Watch/);
+    // Today's feed has the feature card and a row instead.
+    assert.match(
+      plain,
+      /<a class="card home-feature" href="\/debates\/live-debate"/,
+    );
+    assert.doesNotMatch(noir, /home-feature/);
+  });
+
+  it("gives a finished row its figure, and keeps Answer and the countdowns", () => {
+    const row = (text, id) =>
+      text.match(
+        new RegExp(
+          `<li><a class="home-row" [^>]*data-home-key="${id}">.*?</a></li>`,
+        ),
+      )[0];
+    const done = row(noir, finished.id);
+    assert.ok(
+      done.endsWith(
+        '<span class="home-row-meta">Ended 11 days ago · window 6</span></span><span class="home-figure"><span class="num">58%</span> <span class="home-figure-note">yes</span></span><span class="sr-only">Roll the tape</span></a></li>',
+      ),
+    );
+    assert.doesNotMatch(done, /home-result|class="btn/);
+    assert.match(
+      row(plain, finished.id),
+      /<strong class="home-result">Turn 6: 58% said yes<\/strong><\/span><\/span><span class="btn btn-outline btn-sm home-action">Watch<\/span>/,
+    );
+    // A replay still taking answers and a debate starting soon are today's
+    // rows.
+    assert.equal(row(noir, debates[2].id), row(plain, debates[2].id));
+    assert.match(row(noir, debates[2].id), />Answer<\/span><\/a><\/li>$/);
+    assert.equal(row(noir, debates[1].id), row(plain, debates[1].id));
+    assert.match(row(noir, debates[1].id), /class="home-when"/);
+    // So is the row for people waiting in the queue.
+    const queue = (text) =>
+      text.match(/<section [^>]*data-home-section="waiting">.*?<\/section>/)[0];
+    assert.equal(queue(noir), queue(plain));
+    assert.match(queue(noir), /Argue against/);
+    // No finished row without a revealed window has a figure.
+    const bare = homeFeedMarkup(
+      homeView(listOf({ ended: [finished] }), new Set(), [], "replays"),
+      at,
+      true,
+      true,
+    ).toString();
+    assert.doesNotMatch(bare, /home-figure/);
+    assert.match(
+      bare,
+      /<span class="home-row-meta">Ended 11 days ago<\/span><\/span><span class="sr-only">Roll the tape<\/span><\/a>/,
+    );
+  });
+
+  it("says on tape and window, as the prototype does", () => {
+    const titles = (text) =>
+      all(
+        text,
+        /<h2 [^>]*>(?:<span class="live-pixel" aria-hidden="true"><\/span>)?<span class="sr-only">([^<]*)</g,
+      );
+    assert.deepEqual(titles(plain).sort(), [
+      "Finished debates",
+      "Live now",
+      "Replays you can still answer",
+      "Someone&#39;s waiting",
+      "Starting soon",
+    ]);
+    assert.deepEqual(titles(noir).sort(), [
+      "Live now",
+      "On tape",
+      "On tape, answers open",
+      "Someone&#39;s waiting",
+      "Starting soon",
+    ]);
+    assert.equal(filterLabel("all", view, true), "All");
+    assert.equal(filterLabel("soon", view, true), "Soon · 1");
+    assert.equal(filterLabel("replays", view, true), "On tape · 2");
+    assert.equal(filterLabel("replays", view), "Replays · 2");
+    assert.equal(filterLabel("replays", view, false), "Replays · 2");
+    // The filters' empty notes.
+    const none = listOf({});
+    const note = (filter, look) =>
+      homeFeedMarkup(
+        homeView(none, new Set(), [], filter),
+        at,
+        true,
+        look,
+      ).toString();
+    assert.match(note("replays", true), />Nothing on tape yet\.</);
+    assert.match(note("replays", false), />No replays yet\.</);
+    assert.equal(note("soon", true), note("soon", false));
+  });
+
+  it("lists a top debate that is not live as the first row under its title", () => {
+    // Nothing live: the next debate leads, under the quiet note.
+    const quiet = homeView(
+      listOf({ scheduled: [debates[1]], ended: [debates[2]] }),
+      new Set(),
+      [],
+    );
+    const today = homeFeedMarkup(quiet, at, true).toString();
+    const look = homeFeedMarkup(quiet, at, true, true).toString();
+    assert.match(
+      today,
+      /Nothing live right now\. Live debates show here first\./,
+    );
+    assert.match(look, /<\/span>Dead air\. Nothing live right now\.<\/p>/);
+    assert.match(today, /<a class="card home-feature" /);
+    assert.doesNotMatch(look, /home-feature|home-cards/);
+    assert.match(
+      look,
+      new RegExp(
+        `<section class="home-section home-top" aria-labelledby="home-top-title"><h2 class="home-section-title" id="home-top-title"><span class="sr-only">Next debate</span>.*?</h2><ul class="home-rows"><li><a class="home-row" href="/debates/soon-debate" data-home-key="${debates[1].id}">`,
+      ),
+    );
+    // A replay on top takes Noir's title.
+    const tape = homeFeedMarkup(
+      homeView(listOf({ ended: [debates[2]] }), new Set(), []),
+      at,
+      true,
+      true,
+    ).toString();
+    assert.match(
+      tape,
+      /id="home-top-title"><span class="sr-only">On tape, answers open</,
+    );
+    // The cards that start something are today's: queueing, or a first
+    // debate.
+    const first = homeView(listOf({}), new Set(), []);
+    assert.equal(
+      homeFeedMarkup(first, at, true, true).toString(),
+      homeFeedMarkup(first, at, true).toString(),
+    );
+    // Under its own quiet note, so is the card for people waiting.
+    const queued = homeView(listOf({}), new Set(), waiting);
+    const card = (look) =>
+      homeFeedMarkup(queued, at, true, look)
+        .toString()
+        .replace(/^<p class="home-quiet">.*?<\/p>/, "");
+    assert.equal(card(true), card(false));
+    assert.match(card(true), /^<section class="home-section home-top"/);
+    assert.match(card(true), /<a class="card home-feature" /);
+  });
+
+  it("is drawn the same way by the browser module, which reads the page's mark", () => {
+    const module = readFileSync(
+      new URL("../frontend/home-list.ts", import.meta.url),
+      "utf8",
+    );
+    assert.match(
+      module,
+      /const noir = document\.documentElement\.hasAttribute\("data-noir"\);/,
+    );
+    assert.match(
+      module,
+      /homeFeedMarkup\(\s*view,\s*now\(\),\s*data\.matchmaking,\s*noir,?\s*\)/,
+    );
+    assert.match(module, /filterLabel\(name, view, noir\)/);
+    assert.equal(module.match(/homeFeedMarkup\(/g).length, 1);
+    assert.equal(module.match(/filterLabel\(/g).length, 1);
   });
 });
 
@@ -391,6 +711,13 @@ describe("the Home, Live and Explore stylesheet", () => {
       .map(([, selector]) => selector.replace(/\s+/g, " ").trim())
       .sort();
     assert.deepEqual(hidden, [
+      // The live cards' scrollbar; the line still scrolls.
+      "html[data-noir] .home-cards::-webkit-scrollbar",
+      // Home's intro: the prototype's Home opens on the search.
+      "html[data-noir] .home-intro",
+      // The label over the live cards, in sight only: each card has its Live
+      // tag, and the heading keeps its words for a screen reader.
+      'html[data-noir] .home-section-title:has(+ .home-cards) > [aria-hidden="true"]',
       // An empty list's decorative emblem (an image with no text).
       "html[data-noir] .state-emblem",
       // The bar's search, on Home only, where the entry is the same form.
