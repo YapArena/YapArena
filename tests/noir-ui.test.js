@@ -138,6 +138,10 @@ const chrome = [
   ["/no-such-page", null, null, null],
 ];
 const pages = chrome.map(([path]) => path);
+// Pages whose body a later pull request lays out anew under Noir, one path a
+// line. Their body is no longer today's, so that part's own tests cover it
+// (tests/noir-<part>.test.js); every other page must still undo to today's.
+const relaid = new Set([]);
 
 // Home embeds the time it was rendered, so two renders are compared at one
 // instant.
@@ -187,6 +191,7 @@ describe("the Noir switch", () => {
       const hadTabs = before.text.includes(oldTabs);
       const noirTabs = `</header>${noirTabBarMarkup(destination)}`;
       assert.equal(after.text.includes(noirTabs), hadTabs, `${path}: tabs`);
+      if (relaid.has(path)) continue;
       const undone = after.text
         .replace('<html lang="en" data-noir', '<html lang="en"')
         .replace(`${links}</head>`, "</head>")
