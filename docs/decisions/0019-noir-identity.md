@@ -119,6 +119,39 @@ Not in pull request 2: the orange dot on Live while a debate is live (it needs t
 every page), the queue overlay, the handle pop-up and the results notice (each with its page's pull
 request), and the landing's own header.
 
+## Home, Live and Explore
+
+Built in pull request 7 (`public/noir-home.css`; `tests/noir-home.test.js`). It covers `/home`,
+`/live`, `/debates`, `/topics` and `/topics/:slug`. The reference is the prototype's Home ("The
+Tape"); the prototype has no Live list, Explore or topic page, so those take the same parts.
+
+- **Search on Home.** The one change to a page's markup: Home takes the prototype's search field
+  between the intro and the chips. It is the app's own form (`GET /debates?q=`, the address the
+  header's search and Explore's use), so a search from Home lands on Explore's debates. From
+  600 px the top bar's search is not shown on Home, where it would be the same form twice; it
+  stays on every other page. The field is left out when the list cannot be loaded.
+- **Chips.** Home's are the app's own filters (All, Soon, Replays) on one line that scrolls, closed
+  by a hairline. The prototype's category chips are not on Home: its list carries no category.
+  `/topics` has the app's real categories, on the same chips.
+- **Rows.** Home's lists are flat rows divided by hairlines, not boxes: the question (two lines at
+  most), who is debating on one line that shortens, and the way in (Watch, Answer or the
+  countdown) at the right. On phones they run to the screen's edges.
+- **Cards.** A debate on Live, Explore and a topic page is the prototype's live card: the
+  picture, the question, then mono lines for the topic and both speakers. A topic is the kit's
+  panel. The live tag is white; orange stays the mic's.
+- **Empty and error states** are plain words on the ground, with no dashed box and no emblem.
+- **Controls.** Debates/Topics, the chart's range and Follow are squared keys; the chosen one is
+  ringed in white. The side you queued for on a topic page is the white cut-corner key.
+- **Breakpoints** are the app's, 600 px and 1200 px.
+
+Home's feed is drawn by the server and again by `frontend/home-list.ts` from one shared function,
+so its markup and wording are today's and only its look changes.
+
+Not built, because the page's data or scripts do not have it: the search bar that slides away on
+scroll, video inside Home's cards, a percentage and a sparkline on each row, the call sheet beside
+the list on a computer, "calls riding", and a sideways carousel of live cards. The feed's wording
+(Watch, Answer, the section names) is the app's, not the prototype's.
+
 ## Tokens
 
 `tests/design-tokens.test.js` pins these values in `public/noir.css`.
