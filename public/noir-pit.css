@@ -2,4 +2,728 @@
    Loaded after noir.css and noir-chrome.css, only when NOIR_UI_ENABLED is on,
    on every page, because the overlay and the challenge dialog can open anywhere
    (noirStylesheets in src/features/discovery/noir.ts). Every rule must be
-   scoped to html[data-noir]. Built in pull request 8. */
+   scoped to html[data-noir]. Built in pull request 8.
+
+   This file is linked on every page, so each rule names one of the Pit's own
+   classes: the queue page (.queue-page, .queue-row, .queue-create*), Create
+   (.match-page, .match-*), the challenge dialog (.match-dialog), the queue
+   overlay (.queue-overlay, .qo-*) and the debate banner (.queue-banner). A
+   topic page's side buttons are styled with the topic page (noir-home.css).
+   tests/noir-pit.test.js fails when a rule names anything else, or a class no
+   page or script writes. Nothing here shows what a page hides: no rule sets
+   display on a [hidden] element. */
+
+/* ---- Keys ---------------------------------------------------------------
+   The kit's cut-corner key (noir.css) for the Pit's controls that are not
+   kit buttons: the overlay's keys, the challenge dialog's Decline and Later,
+   and the side choice in the new-question sheet. --noir-fill and --noir-edge
+   are the shape's fill and its 1 px edge. */
+html[data-noir] .qo-button,
+html[data-noir] .match-dialog .small-button,
+html[data-noir] .queue-create-choice label {
+  --noir-fill: var(--noir-solid);
+  --noir-edge: var(--noir-ctrl);
+  border: 1px solid transparent;
+  border-radius: 0;
+  background:
+    linear-gradient(var(--noir-edge), var(--noir-edge)) top left / 100% 1px
+      no-repeat,
+    linear-gradient(var(--noir-edge), var(--noir-edge)) top left / 1px 100%
+      no-repeat,
+    linear-gradient(var(--noir-edge), var(--noir-edge)) top right / 1px
+      calc(100% - var(--noir-cut)) no-repeat,
+    linear-gradient(var(--noir-edge), var(--noir-edge)) bottom left /
+      calc(100% - var(--noir-cut)) 1px no-repeat,
+    linear-gradient(
+      135deg,
+      var(--noir-fill) calc(100% - 0.7071 * var(--noir-cut) - 1px),
+      var(--noir-edge) calc(100% - 0.7071 * var(--noir-cut) - 1px)
+        calc(100% - 0.7071 * var(--noir-cut)),
+      transparent calc(100% - 0.7071 * var(--noir-cut))
+    );
+  background-origin: border-box;
+  color: var(--noir-text);
+  font-family: var(--noir-mono);
+  font-size: 0.84375rem;
+  font-weight: 400;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  filter: none;
+}
+
+/* A side's key: green and an upward mark for the side that answers yes
+   (side A), red and a downward mark for the side that answers no (side B).
+   The marks are drawn, so each key keeps its own words. */
+html[data-noir] .queue-request::before,
+html[data-noir] .queue-create-choice label::before {
+  content: "";
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-top: 2px solid var(--noir-yes);
+  border-left: 2px solid var(--noir-yes);
+  transform: translateY(2px) rotate(45deg);
+}
+html[data-noir] .queue-request[data-request-side="B"]::before,
+html[data-noir] .queue-create-choice label:has(input[value="B"])::before {
+  border-color: var(--noir-no);
+  transform: translateY(-2px) rotate(225deg);
+}
+/* The side you are on is filled with its colour. */
+html[data-noir] .queue-request[aria-pressed="true"],
+html[data-noir] .queue-create-choice label:has(:checked) {
+  --noir-fill: var(--noir-yes);
+  --noir-edge: var(--noir-yes);
+  border-color: transparent;
+  color: var(--noir-on);
+}
+html[data-noir] .queue-request[data-request-side="B"][aria-pressed="true"],
+html[data-noir] .queue-create-choice label:has(input[value="B"]:checked) {
+  --noir-fill: var(--noir-no);
+  --noir-edge: var(--noir-no);
+}
+html[data-noir] .queue-request[aria-pressed="true"]::before,
+html[data-noir] .queue-create-choice label:has(:checked)::before {
+  border-color: var(--noir-on);
+}
+
+/* ---- The Pit (/queue) ---------------------------------------------------
+   Each question is a panel: the question, a mono line for its category and
+   who is waiting, then one key per side. */
+html[data-noir] .page-head:has(+ .queue-page) .page-lead,
+html[data-noir] .page-head:has(+ .match-page) .page-lead {
+  max-width: 60ch;
+  color: var(--noir-muted);
+}
+html[data-noir] .queue-page .queue-list {
+  gap: 14px;
+  border-top: 0;
+}
+html[data-noir] .queue-page .queue-row {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--noir-line);
+  border-radius: 10px;
+  background:
+    linear-gradient(var(--noir-acid) 0 0) 14px 0 / 16px 1px no-repeat,
+    var(--noir-panel);
+  background-origin: border-box;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 18px 36px -26px rgba(0, 0, 0, 0.85);
+}
+html[data-noir] .queue-row-title {
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.28;
+}
+html[data-noir] .queue-row-meta {
+  font-family: var(--noir-mono);
+  font-size: 0.71875rem;
+  letter-spacing: 0.08em;
+  line-height: 1.5;
+  text-transform: uppercase;
+}
+/* Someone is waiting on this question. */
+html[data-noir] .queue-row-meta > [data-queue-row-waiting]:not(:empty) {
+  color: var(--noir-text);
+}
+html[data-noir] .queue-row-sides {
+  flex-wrap: nowrap;
+  justify-content: stretch;
+  gap: 8px;
+}
+/* A side's own words can be long: the key grows instead of cutting them. */
+html[data-noir] .queue-request {
+  --noir-cut: 9px;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 12px;
+  font-size: 0.84375rem;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+html[data-noir] .queue-request:disabled {
+  opacity: 0.5;
+}
+/* "Your question isn't here yet?" */
+html[data-noir] .queue-create {
+  padding: 12px 14px;
+  border-style: solid;
+  font-weight: 600;
+}
+html[data-noir] .queue-create:hover {
+  border-color: var(--noir-ctrl);
+}
+html[data-noir] .queue-page-note {
+  color: var(--noir-text);
+  font-size: 0.875rem;
+}
+@media (min-width: 1200px) {
+  html[data-noir] .page-head:has(+ .queue-page) .page-title,
+  html[data-noir] .page-head:has(+ .match-page) .page-title {
+    font-size: 2.9375rem;
+  }
+  html[data-noir] .page-head:has(+ .queue-page) .page-lead,
+  html[data-noir] .page-head:has(+ .match-page) .page-lead {
+    font-size: 1.0625rem;
+  }
+  html[data-noir] .queue-page .queue-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+  }
+  html[data-noir] .queue-page .queue-row {
+    align-content: start;
+    gap: 16px;
+    padding: 20px;
+  }
+  html[data-noir] .queue-page .queue-row-title {
+    font-size: 1.1875rem;
+  }
+}
+
+/* ---- The new-question sheet and Create's forms ---------------------------
+   The app's own form, field for field: Noir's labels, fields and keys only. */
+html[data-noir] .queue-create-dialog {
+  border-color: var(--noir-ctrl);
+  border-radius: 14px;
+  background: rgba(13, 13, 15, 0.8);
+  -webkit-backdrop-filter: blur(26px);
+  backdrop-filter: blur(26px);
+  box-shadow: 0 30px 80px -20px #000;
+}
+html[data-noir] .queue-create-dialog::backdrop,
+html[data-noir] .match-dialog::backdrop {
+  background: color-mix(in srgb, var(--noir-bg) 65%, transparent);
+}
+html[data-noir] .queue-create-form .section-title {
+  font-size: 1.625rem;
+  text-wrap: balance;
+}
+html[data-noir] .queue-create-help {
+  font-size: 0.9375rem;
+}
+/* Labels are Share Tech Mono; what is typed stays in the text face. */
+html[data-noir] .queue-create-form > label,
+html[data-noir] .queue-create-sides > label,
+html[data-noir] .queue-create-choice legend,
+html[data-noir] .match-page .stack-form > label:not(.live-opinions),
+html[data-noir] .match-page .challenge-times > label,
+html[data-noir] .match-switch legend {
+  color: var(--noir-muted);
+  font-family: var(--noir-mono);
+  font-size: 0.75rem;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+html[data-noir]
+  .queue-create-form
+  :is(input:not([type="radio"]), textarea, select),
+html[data-noir]
+  .match-page
+  .stack-form
+  :is(input:not([type="radio"], [role="switch"]), textarea, select) {
+  border-color: var(--noir-ctrl);
+  border-radius: 6px;
+  background-color: rgba(0, 0, 0, 0.34);
+  color: var(--noir-text);
+  font-family: var(--noir-body);
+  font-size: 1rem;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+}
+html[data-noir] .queue-create-form :is(input, textarea)::placeholder,
+html[data-noir] .match-page .stack-form :is(input, textarea)::placeholder {
+  color: var(--noir-muted);
+}
+html[data-noir]
+  .queue-create-form
+  :is(input:not([type="radio"]), textarea, select):focus-visible,
+html[data-noir]
+  .match-page
+  .stack-form
+  :is(
+    input:not([type="radio"], [role="switch"]),
+    textarea,
+    select
+  ):focus-visible {
+  border-color: var(--noir-acid);
+}
+/* "You argue": two keys. The radio covers its key, so a tap anywhere on it
+   and the arrow keys work as before; the key takes the focus ring. */
+html[data-noir] .queue-create-choice label {
+  position: relative;
+  justify-content: center;
+  min-height: 44px;
+  padding: 8px 12px;
+  text-align: center;
+}
+html[data-noir] .queue-create-choice input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+html[data-noir] .queue-create-choice label:has(:focus-visible) {
+  outline: 2px solid var(--noir-acid);
+  outline-offset: 2px;
+}
+html[data-noir] .queue-create-error {
+  color: var(--noir-no);
+}
+/* The main key takes a row of its own; the two quieter ones share the next. */
+html[data-noir] .queue-create-actions .btn-primary {
+  flex: 1 1 100%;
+  min-height: 52px;
+}
+@media (min-width: 600px) {
+  html[data-noir] .queue-create-actions .btn:not(.btn-primary) {
+    flex: 1 1 0;
+  }
+}
+/* "Already asked?" */
+html[data-noir] .queue-similar {
+  border: 1px solid var(--noir-line);
+  border-radius: 6px;
+  background: var(--noir-raised);
+}
+@media (max-width: 599px) {
+  html[data-noir] .queue-create-dialog {
+    border-width: 1px 0 0;
+    border-top-color: var(--noir-acid);
+    border-radius: 16px 16px 0 0;
+    box-shadow: none;
+  }
+}
+
+/* ---- Call out (/match) -------------------------------------------------- */
+html[data-noir] .match-tab {
+  padding: 0 14px;
+  border-color: var(--noir-ctrl);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--noir-text);
+  font-family: var(--noir-mono);
+  font-size: 0.78125rem;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+html[data-noir] .match-tab:hover {
+  border-color: var(--noir-ctrl);
+  background: var(--noir-raised);
+}
+html[data-noir] .match-tab[aria-selected="true"] {
+  border-color: var(--noir-acid);
+  background: rgba(255, 255, 255, 0.14);
+  color: var(--noir-acid);
+}
+html[data-noir] .match-panel-title,
+html[data-noir] .match-card-title {
+  font-weight: 600;
+  line-height: 1.2;
+}
+html[data-noir] .match-page .form-note {
+  color: var(--noir-muted);
+}
+/* Now / Propose times. */
+html[data-noir] .match-switch-options {
+  gap: 4px;
+  padding: 3px;
+  border-color: var(--noir-ctrl);
+  border-radius: 4px;
+  background: transparent;
+}
+html[data-noir] .stack-form .match-switch label {
+  border-radius: 2px;
+  color: var(--noir-text);
+  font-family: var(--noir-mono);
+  font-size: 0.78125rem;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+html[data-noir] .stack-form .match-switch label:has(input:checked) {
+  background: rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 0 0 1px var(--noir-acid);
+  color: var(--noir-acid);
+}
+/* Live opinions: the switch is squared, white when on. */
+html[data-noir] .stack-form .live-opinions {
+  border-color: var(--noir-line);
+  border-radius: 6px;
+  background: var(--noir-panel);
+}
+html[data-noir] .live-opinions-text strong {
+  font-weight: 600;
+}
+html[data-noir] .stack-form .live-opinions input[role="switch"] {
+  border-radius: 3px;
+  background: #4a4a4e;
+}
+html[data-noir] .stack-form .live-opinions input[role="switch"]::before {
+  border-radius: 1px;
+  background: var(--noir-text);
+}
+html[data-noir] .stack-form .live-opinions input[role="switch"]:checked {
+  background: var(--noir-acid);
+}
+html[data-noir]
+  .stack-form
+  .live-opinions
+  input[role="switch"]:checked::before {
+  background: var(--noir-on);
+}
+/* A caution, not an error: Noir keeps orange for the mic and red for no. */
+html[data-noir] .live-opinions-warning {
+  border-left-color: var(--noir-acid);
+  border-radius: 0 6px 6px 0;
+  background: var(--noir-panel);
+}
+html[data-noir] .match-page .small-button {
+  border-color: var(--noir-ctrl);
+  border-radius: 4px;
+  background: var(--noir-solid);
+  color: var(--noir-text);
+  font-size: 0.78125rem;
+  font-weight: 400;
+}
+html[data-noir] .match-page .small-button:hover {
+  border-color: var(--noir-ctrl);
+  background: #1e1e22;
+}
+
+/* ---- A challenge to debate now ------------------------------------------
+   The dialog frontend/matchmaking.ts opens on any page: a centred card, and
+   on phones a sheet with a white top edge. */
+html[data-noir] .match-dialog {
+  padding: 24px;
+  border-color: var(--noir-ctrl);
+  border-radius: 14px;
+  background: rgba(13, 13, 15, 0.8);
+  -webkit-backdrop-filter: blur(26px);
+  backdrop-filter: blur(26px);
+  box-shadow: 0 30px 80px -20px #000;
+}
+html[data-noir] .match-dialog h2 {
+  margin-bottom: 10px;
+  font-family: var(--noir-display);
+  font-size: 1.625rem;
+  font-weight: 600;
+  line-height: 1.1;
+}
+html[data-noir] .match-dialog p {
+  margin: 0 0 8px;
+}
+html[data-noir] .match-dialog-topic {
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+html[data-noir] .match-dialog .match-countdown {
+  margin: 14px 0;
+  font-family: var(--noir-display);
+  font-weight: 600;
+  line-height: 1;
+}
+html[data-noir] .match-dialog .form-note {
+  margin: 0 0 16px;
+  color: var(--noir-muted);
+  font-size: 0.875rem;
+}
+/* Accept across the top, Decline and Later under it. */
+html[data-noir] .match-dialog-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+html[data-noir] .match-dialog-actions .button {
+  grid-column: 1 / -1;
+  min-height: 52px;
+}
+html[data-noir] .match-dialog .small-button {
+  min-height: 44px;
+  padding: 0 12px;
+}
+html[data-noir] .match-dialog .small-button:hover {
+  --noir-fill: #1e1e22;
+}
+html[data-noir] .match-dialog-actions :disabled {
+  opacity: 0.55;
+}
+@media (max-width: 599px) {
+  html[data-noir] .match-dialog {
+    width: 100%;
+    max-width: 100%;
+    margin: auto 0 0;
+    padding: 24px max(16px, env(safe-area-inset-right, 0px))
+      max(20px, env(safe-area-inset-bottom, 0px))
+      max(16px, env(safe-area-inset-left, 0px));
+    border-width: 1px 0 0;
+    border-top-color: var(--noir-acid);
+    border-radius: 16px 16px 0 0;
+    box-shadow: none;
+  }
+}
+
+/* ---- The queue overlay (docs/queue-overlay.md) ---------------------------
+   The same screen, content, order and timing: Noir's ground, Chakra Petch
+   for the timers, the headline, the quote and the topic, Share Tech Mono for
+   the labels, the kit's keys. The countdown's last 10 seconds are Noir's red
+   in place of coral; the script reads --warning for the ring. */
+html[data-noir] .queue-overlay {
+  --qo-serif: var(--noir-display);
+  --qo-accepted: var(--noir-yes);
+  --warning: var(--noir-no);
+  --qo-quote: clamp(1.4375rem, 2.3vw, 1.875rem);
+  background: var(--noir-bg);
+  font-family: var(--noir-body);
+}
+/* The script writes its capitals with U shown as V, for the Dydema face, and
+   beside each the real spelling for screen readers. Noir shows the real
+   spelling, as noir.css does for the pages' own headings. */
+html[data-noir]
+  .queue-overlay
+  :is(.qo-topic-side, .qo-head, .qo-who)
+  > [aria-hidden="true"] {
+  display: none;
+}
+html[data-noir]
+  .queue-overlay
+  :is(.qo-topic-side, .qo-head, .qo-who)
+  > .sr-only {
+  position: static;
+  width: auto;
+  height: auto;
+  margin: 0;
+  overflow: visible;
+  clip-path: none;
+  white-space: normal;
+}
+/* The lockup belongs to the page's top bar; the overlay opens with the
+   topic, as on phones today. */
+html[data-noir] .qo-logo {
+  display: none;
+}
+html[data-noir] .qo-topic-side {
+  font-family: var(--noir-mono);
+  font-size: 0.71875rem;
+  letter-spacing: 0.08em;
+}
+html[data-noir] .qo-topic-title {
+  font-weight: 600;
+}
+html[data-noir] .qo-hole-number {
+  font-family: var(--noir-display);
+  font-size: clamp(1.25rem, 10cqw, 1.875rem);
+  font-weight: 600;
+}
+html[data-noir] .queue-overlay:is(.is-match, .is-entering) .qo-hole-number {
+  font-size: clamp(2.75rem, 21cqw, 6rem);
+}
+html[data-noir] .qo-hole-label {
+  font-family: var(--noir-mono);
+  font-size: 0.71875rem;
+  letter-spacing: 0.08em;
+}
+/* "In queue" is the one label with a U; it has no spoken twin (the time
+   carries the name), so its real spelling is written here. */
+html[data-noir] .queue-overlay.is-waiting .qo-hole-label {
+  font-size: 0;
+}
+html[data-noir] .queue-overlay.is-waiting .qo-hole-label::after {
+  content: "in queue";
+  font-size: 0.71875rem;
+}
+/* The headline: one line from 600 px, up to two on phones. */
+html[data-noir] .qo-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--noir-display);
+  font-size: clamp(1.75rem, 1.2rem + 1.4vw, 2.1875rem);
+  font-weight: 600;
+  line-height: 1.2;
+}
+html[data-noir] .qo-head > .sr-only {
+  white-space: nowrap;
+}
+html[data-noir] .qo-body {
+  min-height: calc(var(--qo-quote) * 1.32 * var(--qo-quote-lines) + 2.625rem);
+}
+html[data-noir] .qo-quote blockquote {
+  font-weight: 600;
+  line-height: 1.32;
+}
+/* The script colours each name from the visit's five; Noir's are white. */
+html[data-noir] .qo-who {
+  color: var(--noir-acid) !important;
+  font-family: var(--noir-mono);
+  font-size: 0.8125rem;
+  letter-spacing: 0.08em;
+}
+html[data-noir] .qo-card {
+  border-color: var(--noir-line);
+  border-radius: 10px;
+  background:
+    linear-gradient(var(--noir-acid) 0 0) 14px 0 / 16px 1px no-repeat,
+    var(--noir-panel);
+  background-origin: border-box;
+}
+html[data-noir] .qo-card.lit {
+  border-color: rgb(var(--qo-glow));
+  background:
+    linear-gradient(rgb(var(--qo-glow)) 0 0) 14px 0 / 16px 1px no-repeat,
+    var(--noir-panel);
+  background-origin: border-box;
+  box-shadow:
+    0 0 0 1px rgb(var(--qo-glow)),
+    0 0 24px rgb(var(--qo-glow) / 0.3);
+}
+html[data-noir] .qo-match.qo-warm .qo-card {
+  --qo-glow: 255 90 95;
+}
+html[data-noir] .qo-initials:not(:has(> .avatar-img)) {
+  border-color: var(--noir-ctrl);
+  border-radius: 4px;
+  font-family: var(--noir-mono);
+  font-weight: 400;
+}
+html[data-noir] .qo-who-block strong {
+  font-weight: 600;
+}
+html[data-noir] .qo-side {
+  max-width: 45%;
+  height: 20px;
+  padding: 0 7px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  font-family: var(--noir-mono);
+  font-size: 0.6875rem;
+  font-weight: 400;
+  letter-spacing: 0.1em;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+html[data-noir] .qo-theirs {
+  box-shadow: inset 0 0 0 1px
+    color-mix(in srgb, var(--noir-acid) 55%, transparent);
+  color: var(--noir-acid);
+}
+html[data-noir] .qo-vs {
+  font-weight: 600;
+}
+html[data-noir] .qo-closed {
+  font-weight: 600;
+}
+html[data-noir] .qo-button {
+  min-height: 48px;
+  padding: 0 12px;
+}
+html[data-noir] .qo-primary {
+  --noir-fill: var(--noir-acid);
+  --noir-edge: var(--noir-acid);
+  color: var(--noir-on);
+}
+html[data-noir] .qo-primary:hover:not(:disabled) {
+  --noir-fill: #d6d6dc;
+  --noir-edge: #d6d6dc;
+  filter: none;
+}
+html[data-noir] :is(.qo-outline, .qo-quiet):hover:not(:disabled) {
+  --noir-fill: #1e1e22;
+  border-color: transparent;
+}
+html[data-noir] .qo-button:disabled {
+  opacity: 0.55;
+}
+@media (max-width: 600px) {
+  html[data-noir] .queue-overlay {
+    --qo-quote: 1.25rem;
+  }
+  html[data-noir] .qo-head {
+    font-size: clamp(1.5rem, 7.2vw, 1.71875rem);
+  }
+  html[data-noir] .qo-head > .sr-only {
+    white-space: normal;
+    text-wrap: balance;
+  }
+}
+@media (max-width: 600px) and (max-height: 700px) {
+  html[data-noir] .queue-overlay {
+    --qo-quote: 1.125rem;
+  }
+}
+@media (max-width: 359px) {
+  html[data-noir] .qo-button {
+    padding: 0 6px;
+    letter-spacing: 0.04em;
+  }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  html[data-noir] .queue-overlay {
+    --qo-quote: 1.125rem;
+  }
+}
+/* The headline changes in place: it rises in again with each phase, where
+   the Dydema line slid up. One animation per phase, so a new phase starts a
+   new one. */
+@media (prefers-reduced-motion: no-preference) {
+  html[data-noir] .queue-overlay.is-waiting .qo-head > .sr-only {
+    animation: noir-pit-head-waiting 0.7s var(--ease-expo) both;
+  }
+  html[data-noir] .queue-overlay.is-match .qo-head > .sr-only {
+    animation: noir-pit-head-match 0.7s var(--ease-expo) both;
+  }
+  html[data-noir] .queue-overlay.is-entering .qo-head > .sr-only {
+    animation: noir-pit-head-entering 0.7s var(--ease-expo) both;
+  }
+  html[data-noir] .queue-overlay.is-closed .qo-head > .sr-only {
+    animation: noir-pit-head-closed 0.7s var(--ease-expo) both;
+  }
+}
+@keyframes noir-pit-head-waiting {
+  from {
+    opacity: 0;
+    transform: translateY(70%);
+  }
+}
+@keyframes noir-pit-head-match {
+  from {
+    opacity: 0;
+    transform: translateY(70%);
+  }
+}
+@keyframes noir-pit-head-entering {
+  from {
+    opacity: 0;
+    transform: translateY(70%);
+  }
+}
+@keyframes noir-pit-head-closed {
+  from {
+    opacity: 0;
+    transform: translateY(70%);
+  }
+}
+
+/* ---- The debate banner ---------------------------------------------------
+   "Waiting for both speakers to join", which frontend/matchmaking.ts fills. */
+html[data-noir] .queue-banner {
+  border-color: var(--noir-acid);
+  border-radius: 6px;
+  background: var(--noir-solid);
+  font-weight: 600;
+}
