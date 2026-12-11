@@ -13,6 +13,7 @@ import {
   type HomeDebate,
   type HomeFilter,
   type HomeListData,
+  type HomeResult,
   type HomeSection,
   type HomeView,
   type TopLabel,
@@ -20,6 +21,7 @@ import {
   type WaitingRow,
 } from "./home-list-model.ts";
 import { avatarSlot, inscription } from "./kit-web.ts";
+import { volumeText } from "./synthetic-figures.ts";
 import { TOPIC_CATEGORIES } from "./topic-categories.ts";
 
 const livePixel = html`<span class="live-pixel" aria-hidden="true"></span>`;
@@ -117,27 +119,107 @@ function action(debate: HomeDebate, now: number, primary = false) {
   return button(debate.kind === "replay" ? "Answer" : "Watch");
 }
 
+// The change between a series' first and last window, as the prototype marks
+// it: a chevron and a signed number, green up (or level) and red down.
+const chevron = (up: boolean) =>
+  html`<svg class="home-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="${up ? "M2 9 6 3l4 6" : "M2 3l4 6 4-6"}"></path></svg>`;
+
+/**
+ * A series as the prototype's sparkline: the share who said yes in each
+ * window as steps, over a dashed line at 50%, green when the last window is
+ * at or above the first and red below. Drawn for sight only: the figure
+ * beside it says the same in words.
+ */
+export function sparkline(series: readonly number[], width = 52, height = 26) {
+  const low = Math.min(...series, 50) - 3;
+  const high = Math.max(...series, 50) + 3;
+  const y = (value: number) =>
+    (height - 2 - ((value - low) / (high - low)) * (height - 4) + 1).toFixed(1);
+  const step = width / (series.length - 1);
+  const line = series
+    .map((value, index) =>
+      index ? `H${(index * step).toFixed(1)}V${y(value)}` : `M0 ${y(value)}`,
+    )
+    .join("");
+  const up = series.at(-1)! >= series[0]!;
+  return html`<svg class="home-spark ${up ? "home-spark-up" : "home-spark-down"}" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" preserveAspectRatio="none" shape-rendering="crispEdges" aria-hidden="true"><path class="home-spark-mid" d="M0 ${y(50)}H${width}"></path><path class="home-spark-line" d="${line}"></path></svg>`;
+}
+
+// Whether a row shows a series: a finished debate with two revealed windows
+// or more (a synthetic one's are generated).
+const charted = (debate: HomeDebate) =>
+  debate.kind === "finished" && (debate.series?.length ?? 0) >= 2;
+
+// A finished debate's figure under Noir: the share who said yes in its latest
+// revealed window and, with a series, the change since its first window (the
+// prototype's row); with one window, today's figure.
+function figure(debate: HomeDebate, result: HomeResult) {
+  if (!charted(debate))
+    return html`<span class="home-figure"><span class="num">${result.yes}%</span> <span class="home-figure-note">yes</span></span>`;
+  const series = debate.series!;
+  const change = series.at(-1)! - series[0]!;
+  const up = change >= 0;
+  const size = Math.abs(change);
+  const words =
+    change === 0
+      ? "level"
+      : `${up ? "up" : "down"} ${size} ${size === 1 ? "point" : "points"}`;
+  return html`<span class="home-figure"><span class="num">${result.yes}%</span> <span class="home-delta ${up ? "home-delta-up" : "home-delta-down"}" aria-hidden="true">${chevron(up)}${up ? "+" : "−"}${size}</span><span class="sr-only"> said yes, ${words} across ${series.length} windows</span></span>`;
+}
+
 // A row's right-hand side under Noir, as the prototype's: a finished debate
 // shows the share who said yes as its figure and has no key (the row is the
 // link, named for a screen reader); a replay keeps Answer and a debate
 // starting soon its countdown.
 function noirAction(debate: HomeDebate, now: number) {
   if (debate.kind !== "finished") return action(debate, now);
-  return html`${debate.result ? html`<span class="home-figure"><span class="num">${debate.result.yes}%</span> <span class="home-figure-note">yes</span></span>` : ""}<span class="sr-only">Roll the tape</span>`;
+  return html`${debate.result ? figure(debate, debate.result) : ""}<span class="sr-only">Roll the tape</span>`;
+}
+
+// Under Noir a synthetic debate's volume closes its timing line, as the
+// prototype's mono line ends with it.
+function noirTiming(debate: HomeDebate, now: number) {
+  const when = timing(debate, now, true);
+  return debate.volume === undefined
+    ? when
+    : html`${when}${when.toString() ? " · " : ""}${volumeText(debate.volume)}`;
 }
 
 function debateRow(debate: HomeDebate, now: number, noir = false) {
-  const when = timing(debate, now, noir);
-  return html`<li><a class="home-row" href="${debate.href}" data-home-key="${debate.id}">${pair(debate, 36)}<span class="home-row-copy"><span class="home-row-title">${debate.proposition}</span><span class="home-row-meta">${people(debate, noir)}</span>${when.toString() ? html`<span class="home-row-meta">${when}</span>` : ""}</span>${noir ? noirAction(debate, now) : action(debate, now)}</a></li>`;
+  const when = noir ? noirTiming(debate, now) : timing(debate, now);
+  return html`<li><a class="home-row" href="${debate.href}" data-home-key="${debate.id}">${pair(debate, 36)}<span class="home-row-copy"><span class="home-row-title">${debate.proposition}</span><span class="home-row-meta">${people(debate, noir)}</span>${when.toString() ? html`<span class="home-row-meta">${when}</span>` : ""}</span>${noir && charted(debate) ? sparkline(debate.series!) : ""}${noir ? noirAction(debate, now) : action(debate, now)}</a></li>`;
+}
+
+// The live card's line under the question: its topic when that adds
+// something, a synthetic debate's watchers, the Demo label, and the share who
+// said yes in the latest revealed window. The browser module moves a
+// synthetic debate's watchers and share on through their data hooks.
+function cardFoot(debate: HomeDebate) {
+  const yes = debate.result?.yes;
+  const parts = [
+    ...(topicAdds(debate) ? [html`<span>${debate.topic.title}</span>`] : []),
+    ...(debate.watching === undefined
+      ? []
+      : [
+          html`<span><span class="num" data-home-watching>${debate.watching}</span> watching</span>`,
+        ]),
+  ];
+  const meta = html`${parts.map((part, index) => html`${index ? " · " : ""}${part}`)}${debate.demo ? html` <span class="tag tag-quiet">Demo</span>` : ""}`;
+  if (yes === undefined && debate.watching === undefined)
+    return parts.length || debate.demo
+      ? html`<span class="home-row-meta">${meta}</span>`
+      : html``;
+  return html`<span class="home-card-foot"><span class="home-row-meta">${meta}</span>${yes === undefined ? "" : html`<span class="home-card-yes"><span class="num" data-home-yes>${yes}%</span><span class="sr-only"> said yes</span></span>`}</span>${yes === undefined ? "" : html`<span class="home-bar" style="--home-yes:${yes}" aria-hidden="true" data-home-bar><span class="home-bar-yes"></span><span class="home-bar-no"></span></span>`}`;
 }
 
 // A live debate under Noir, as the prototype's live card: two halves, each
 // filled by that side's avatar with the speaker's name and side under it, the
-// Live tag over them, then the question and its topic. The card is the link.
+// Live tag over them, then the question, its line and, once a window is
+// revealed, its share and bar. The card is the link.
 function liveCard(debate: HomeDebate) {
   const half = (side: 0 | 1) =>
     html`<span class="home-cam">${slot(debate, side, 96)}<span class="home-cam-name"><b>${debate.names[side]}</b>${sideArrow(side)}</span></span>`;
-  return html`<li><a class="home-card" href="${debate.href}" data-home-key="${debate.id}"><span class="home-stage">${half(0)}<span class="sr-only"> vs </span>${half(1)}<span class="tag tag-live">${livePixel}Live</span></span><span class="home-card-copy"><span class="home-card-title">${debate.proposition}</span>${topicAdds(debate) || debate.demo ? html`<span class="home-row-meta">${topicAdds(debate) ? html`<span>${debate.topic.title}</span>` : ""}${debate.demo ? html` <span class="tag tag-quiet">Demo</span>` : ""}</span>` : ""}<span class="sr-only">Step into the room</span></span></a></li>`;
+  return html`<li><a class="home-card" href="${debate.href}" data-home-key="${debate.id}"><span class="home-stage">${half(0)}<span class="sr-only"> vs </span>${half(1)}<span class="tag tag-live">${livePixel}Live</span></span><span class="home-card-copy"><span class="home-card-title">${debate.proposition}</span>${cardFoot(debate)}<span class="sr-only">Step into the room</span></span></a></li>`;
 }
 const liveCards = (debates: readonly HomeDebate[]) =>
   html`<ul class="home-cards">${debates.map(liveCard)}</ul>`;

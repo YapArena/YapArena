@@ -561,6 +561,9 @@ export function createApp({
         mediaEnabled: Boolean(media && mediaProvider && matching && identity),
         applicationOrigin: applicationOrigin ?? "http://localhost:3000",
         ...pageFlags,
+        // The staging seed's synthetic debates on the Noir home: never on the
+        // production service (Decision 0019).
+        syntheticDebates: !productionService,
         signedIn: createSessionCheck({ sessions, environment }),
         liveOutline: outlines
           ? { snapshot: (id: string) => outlines.snapshot(id) }

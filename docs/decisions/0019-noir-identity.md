@@ -34,6 +34,10 @@ Rulings of 2026-12-10, after the audit:
 - Sign-in keeps the Auth0 redirect. The prototype's onboarding is kept for what comes after it.
 - The feature switches staging runs with are not changed by this work.
 
+Ruling of 2026-12-11, "Synthetic demo debates": a staging-only seed of synthetic debates with
+generated figures, which the seeder refuses in production. Real debates show real figures where
+they are revealed. No test debate is deleted. See [Home's figures](#home-live-and-explore).
+
 ## What does not change
 
 Routes and URLs; API requests, payloads and streams; cookies, storage keys and the service worker;
@@ -46,6 +50,7 @@ founder is redesigning it separately.
 
 The prototype is a simulation. Its seeded debates, stand-in bots, simulated clocks, pixel avatars
 in place of video, simulated camera prompt, local storage state and "Demo controls" are not ported.
+The one exception is the staging seed of synthetic debates for Home (ruling of 2026-12-11).
 A feature the prototype shows and the app does not have is not built and not faked under this
 decision: the asker's camera and voice and the "Get ready" flow
 ([Decision 0018](0018-borrow-the-mic.md) has no interface for the asker's voice yet), the debater's
@@ -298,14 +303,38 @@ the tests rely on stays. Live, Explore and the topic pages change in their style
   not the question again. The card is the link and has no key, and no label is printed above the
   cards (the heading stays for a screen reader). On phones the cards are one line that scrolls
   sideways and snaps, and settles on the card the keyboard is on; on a computer they sit two to a
-  row. **Not on the card:** the
-  percentage, the bar, "watching", the window and its clock, and who is speaking. Home's live data
-  has no share, count, window or speaker, and nothing is shown in their place.
+  row. Once a window is revealed, the card shows the share who said yes in the latest one and the
+  prototype's yes and no bar. Before that it shows neither. Not on a real debate's card: "watching",
+  the window and its clock, and who is speaking. Home has no count, clock or speaker for them, and
+  nothing is shown in their place.
 - **Rows.** Everything else is a flat row divided by hairlines: the question (two lines at most),
   who is debating on one line that shortens, and a figure at the right. A finished debate's figure
   is the share who said yes in its latest revealed window, in the display face; a debate starting
   soon keeps its countdown; a replay still taking answers keeps its Answer key. A top debate that
-  is not live is the first row under its title, not a card. No sparkline: there is no series.
+  is not live is the first row under its title, not a card. With two revealed windows or more, a
+  finished row also has the prototype's sparkline (the share in each window, over a dashed 50 %
+  line) and the change from the first window to the last, with a chevron. Green means up or level,
+  red means down. A screen reader hears the share, the change and the number of windows.
+- **Real figures.** They come only from the debate's public windows (`/api/public/debates/:id/windows`),
+  which give a share only once a window is revealed. The browser already reads them for replays
+  and finished debates. Under Noir it also reads them for the first four live debates, so a visit
+  makes a dozen reads at most. A real debate never shows "watching" or a Yap Coins volume: the app
+  does not publish them, so they are left out, never shown as 0.
+- **Synthetic demo debates.** On staging, `scripts/seed-noir-demo.ts` writes sixteen made-up
+  debates in the eight main categories: three live, three starting soon, three replays taking
+  answers and seven finished. Their topics and six speakers are made up too. Every row is marked
+  demo and named with `noir-demo-`. The seed writes no coin, ledger, stake or window row. Only the
+  Noir home lists them, after the real debates of each list, and it is the only place their
+  figures appear: the share, sparkline and change, "N watching" on a live card, and a Yap Coins
+  volume at the end of a row's line ("13k YC"). The figures are generated from the debate's id, so
+  they are the same on every load. A live one moves by a point or two every 15 seconds, and its
+  bar eases only without reduced motion. As with real debates, a debate starting soon shows no
+  figure and a replay taking answers shows only its volume. They keep the Demo label. Every other
+  list leaves them out: Explore, Live, the topics, the Pit, profiles, search and the sitemap. Their
+  own pages still open from Home. The production service never reads them, even if the rows exist.
+- **Order.** The app's sections stay. Within each, real debates come first, in the app's order.
+  Synthetic debates follow: live ones by watchers, those starting soon by start, the others by
+  volume, as the prototype sorts its rows.
 - **Words**, where the prototype names the same thing: a replay is "on tape" (the chip, the
   section titles "On tape, answers open" and "On tape", "Nothing on tape yet."), a turn is a
   "window", a live card reads "Step into the room" and a finished row "Roll the tape" to a screen
@@ -323,7 +352,8 @@ the tests rely on stays. Live, Explore and the topic pages change in their style
 - **Breakpoints** are the app's, 600 px and 1200 px.
 
 Not built: the search bar that slides away on scroll (it needs a script), video inside Home's
-cards (Home has no media), and "calls riding".
+cards (Home has no media), "calls riding", and the category in a row's line. Synthetic debates are
+not on Live, which lists debates with video.
 
 ## The Pit
 

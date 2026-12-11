@@ -8,6 +8,7 @@
 import type { AvatarId } from "../identity/avatars.ts";
 import type { Fraction } from "../a4/fraction-types.ts";
 import type { PublicDebate } from "./public-types.ts";
+import { isSynthetic, syntheticFigures } from "./synthetic-figures.ts";
 import type { TopicCategory } from "./topic-categories.ts";
 
 const MINUTE = 60_000;
@@ -59,6 +60,17 @@ export interface HomeDebate {
   result: HomeResult | null;
   /** Its topic's category, only on the Noir home (Decision 0019). */
   category?: TopicCategory;
+  /**
+   * Only on the Noir home: the share who said yes in each revealed window, in
+   * window order, read by the browser (a synthetic debate's is generated).
+   */
+  series?: number[];
+  /** A synthetic demo debate (synthetic-figures.ts), whose figures are generated. */
+  synthetic?: true;
+  /** A synthetic live debate's generated watchers. */
+  watching?: number;
+  /** A synthetic debate's generated Yap Coins volume. */
+  volume?: number;
 }
 
 export interface HomeListData {
@@ -140,33 +152,16 @@ function homeDebate(
   };
 }
 
-/**
- * Sorts the public debates into the home's lists. A scheduled debate shows
- * only while its start is ahead and within a day, so one whose start passed
- * never lingers as "upcoming". A replay takes answers until its close; after
- * that it is finished.
- */
-export function homeList(
-  sources: {
-    live: readonly PublicDebate[];
-    /** Scheduled and ready debates. */
-    scheduled: readonly PublicDebate[];
-    /** Replays and finalized debates. */
-    ended: readonly PublicDebate[];
-  },
-  now: Date,
-  {
-    matchmaking = false,
-    avatarUrl,
-    categories,
-  }: {
-    matchmaking?: boolean;
-    avatarUrl?: (id: AvatarId) => string;
-    /** Each topic's category by slug; given only for the Noir home. */
-    categories?: ReadonlyMap<string, TopicCategory>;
-  } = {},
-): HomeListData {
-  const at = now.getTime();
+type HomeSources = {
+  live: readonly PublicDebate[];
+  /** Scheduled and ready debates. */
+  scheduled: readonly PublicDebate[];
+  /** Replays and finalized debates. */
+  ended: readonly PublicDebate[];
+};
+
+// The debates of each list, in the list's order, before any limit.
+function sortLists(sources: HomeSources, at: number) {
   const time = (value: Date | null) =>
     value ? new Date(value).getTime() : null;
   const closes = (debate: PublicDebate) => {
@@ -195,23 +190,111 @@ export function homeList(
         (time(b.liveEndedAt) ?? -Infinity) - (time(a.liveEndedAt) ?? -Infinity),
     );
   return {
+    live: sources.live.filter((debate) => debate.status === "live"),
+    soon,
+    replays,
+    finished,
+  };
+}
+
+// A synthetic debate with its generated figures; its share, when it has one,
+// is its latest result, as a revealed window's would be.
+function withSyntheticFigures(debate: HomeDebate): HomeDebate {
+  const figures = syntheticFigures(debate.id, debate.kind);
+  const yes = figures.series?.at(-1);
+  return {
+    ...debate,
+    synthetic: true,
+    ...figures,
+    ...(figures.series && yes !== undefined
+      ? { result: { turn: figures.series.length, yes } }
+      : {}),
+  };
+}
+
+/**
+ * Sorts the public debates into the home's lists. A scheduled debate shows
+ * only while its start is ahead and within a day, so one whose start passed
+ * never lingers as "upcoming". A replay takes answers until its close; after
+ * that it is finished.
+ *
+ * The Noir home also passes the staging seed's synthetic debates. They are
+ * sorted by the same rules and follow the real debates of each list, outside
+ * its limit (they cost the browser no read), with their generated figures:
+ * the live ones by watchers, those starting soon by start, and the others by
+ * volume, as the prototype orders its rows. A debate without the seed's marks
+ * is never treated as synthetic, and one with them is listed only there.
+ */
+export function homeList(
+  sources: HomeSources,
+  now: Date,
+  {
+    matchmaking = false,
+    avatarUrl,
+    categories,
+    synthetic = [],
+  }: {
+    matchmaking?: boolean;
+    avatarUrl?: (id: AvatarId) => string;
+    /** Each topic's category by slug; given only for the Noir home. */
+    categories?: ReadonlyMap<string, TopicCategory>;
+    /** The seed's synthetic debates; given only for the Noir home. */
+    synthetic?: readonly PublicDebate[];
+  } = {},
+): HomeListData {
+  const at = now.getTime();
+  const real = (debates: readonly PublicDebate[]) =>
+    debates.filter((debate) => !isSynthetic(debate));
+  const lists = sortLists(
+    {
+      live: real(sources.live),
+      scheduled: real(sources.scheduled),
+      ended: real(sources.ended),
+    },
+    at,
+  );
+  const madeUp = synthetic.filter(isSynthetic);
+  const made = sortLists(
+    { live: madeUp, scheduled: madeUp, ended: madeUp },
+    at,
+  );
+  const shown = (debates: readonly PublicDebate[], kind: HomeKind) =>
+    debates.map((debate) => homeDebate(debate, kind, avatarUrl, categories));
+  const generated = (
+    debates: readonly PublicDebate[],
+    kind: HomeKind,
+    order?: (a: HomeDebate, b: HomeDebate) => number,
+  ) => {
+    const list = shown(debates, kind).map(withSyntheticFigures);
+    return order ? list.sort(order) : list;
+  };
+  const byVolume = (a: HomeDebate, b: HomeDebate) =>
+    (b.volume ?? 0) - (a.volume ?? 0);
+  return {
     available: true,
     now: now.toISOString(),
     matchmaking,
     ...(categories ? { categories: true as const } : {}),
-    live: sources.live
-      .filter((debate) => debate.status === "live")
-      .slice(0, LIST_LIMIT)
-      .map((debate) => homeDebate(debate, "live", avatarUrl, categories)),
-    soon: soon
-      .slice(0, LIST_LIMIT)
-      .map((debate) => homeDebate(debate, "soon", avatarUrl, categories)),
-    replays: replays
-      .slice(0, REPLAY_LIMIT)
-      .map((debate) => homeDebate(debate, "replay", avatarUrl, categories)),
-    finished: finished
-      .slice(0, FINISHED_LIMIT)
-      .map((debate) => homeDebate(debate, "finished", avatarUrl, categories)),
+    live: [
+      ...shown(lists.live.slice(0, LIST_LIMIT), "live"),
+      ...generated(
+        made.live,
+        "live",
+        (a, b) => (b.watching ?? 0) - (a.watching ?? 0),
+      ),
+    ],
+    soon: [
+      ...shown(lists.soon.slice(0, LIST_LIMIT), "soon"),
+      ...generated(made.soon, "soon"),
+    ],
+    replays: [
+      ...shown(lists.replays.slice(0, REPLAY_LIMIT), "replay"),
+      ...generated(made.replays, "replay", byVolume),
+    ],
+    finished: [
+      ...shown(lists.finished.slice(0, FINISHED_LIMIT), "finished"),
+      ...generated(made.finished, "finished", byVolume),
+    ],
   };
 }
 
@@ -265,6 +348,8 @@ export function latestResult(
  * the five-day mode, with an open turn window, before its close; it then
  * shows that exact close. Any other replay is finished. Finished debates get
  * their latest revealed result. Debates without windows stay as they were.
+ * Synthetic debates (the Noir home's) are never read and keep their place
+ * after the real ones.
  */
 export function withWindows(
   data: HomeListData,
@@ -273,7 +358,7 @@ export function withWindows(
   const replays: HomeDebate[] = [];
   const moved: HomeDebate[] = [];
   for (const debate of data.replays) {
-    const read = windows.get(debate.id);
+    const read = debate.synthetic ? undefined : windows.get(debate.id);
     if (!read) {
       replays.push(debate);
       continue;
@@ -294,16 +379,68 @@ export function withWindows(
   }
   const finished = [
     ...moved,
-    ...data.finished.map((debate) => {
-      const read = windows.get(debate.id);
-      return read ? { ...debate, result: latestResult(read.windows) } : debate;
-    }),
+    ...data.finished
+      .filter((debate) => !debate.synthetic)
+      .map((debate) => {
+        const read = windows.get(debate.id);
+        return read
+          ? { ...debate, result: latestResult(read.windows) }
+          : debate;
+      }),
   ].sort(
     (a, b) =>
       (b.endedAt ? Date.parse(b.endedAt) : -Infinity) -
       (a.endedAt ? Date.parse(a.endedAt) : -Infinity),
   );
-  return { ...data, replays, finished };
+  return {
+    ...data,
+    replays,
+    finished: [
+      ...finished,
+      ...data.finished.filter((debate) => debate.synthetic),
+    ],
+  };
+}
+
+/** Each revealed window's share who said yes, in window order (percent). */
+export function revealedSeries(windows: HomeWindows["windows"]): number[] {
+  return windows
+    .filter((window) => window.state === "settled")
+    .map((window) => ({
+      turn: window.turnNumber,
+      yes: percent(window.pricing?.share),
+    }))
+    .filter((window): window is HomeResult => window.yes !== null)
+    .sort((a, b) => a.turn - b.turn)
+    .map((window) => window.yes);
+}
+
+/**
+ * The Noir home's figures from each debate's turn windows (Decision 0019):
+ * a finished debate's share in every revealed window, for its sparkline and
+ * change, and a live debate's latest revealed share. Only revealed windows
+ * carry a share, so nothing shows before reveal. Debates without windows,
+ * and synthetic ones, stay as they were.
+ */
+export function withSeries(
+  data: HomeListData,
+  windows: ReadonlyMap<string, HomeWindows>,
+): HomeListData {
+  const read = (debate: HomeDebate) => {
+    const found = debate.synthetic ? undefined : windows.get(debate.id);
+    return found
+      ? {
+          ...debate,
+          series: revealedSeries(found.windows),
+          result: latestResult(found.windows),
+        }
+      : debate;
+  };
+  return {
+    ...data,
+    live: data.live.map(read),
+    finished: data.finished.map(read),
+  };
 }
 
 /** A row for every side with someone waiting, in the server's order. */

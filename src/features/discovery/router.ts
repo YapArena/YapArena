@@ -164,6 +164,7 @@ export function createDiscoveryRouter({
   firstRunWelcome = false,
   firstRunTips = false,
   noir = false,
+  syntheticDebates = false,
   pushKey,
   endorsementBar = false,
   micEnabled = false,
@@ -193,6 +194,9 @@ export function createDiscoveryRouter({
   firstRunTips?: boolean;
   // The Noir identity's switch (Decision 0019), applied by the page sender.
   noir?: boolean;
+  // Whether the Noir home lists the staging seed's synthetic debates with
+  // their generated figures. The app never sets it on the production service.
+  syntheticDebates?: boolean;
   // Web push for "Notify me" (first-run build plan PR 10): the VAPID public key, when push is on.
   pushKey?: string;
   // Decision 0015: the debate's last-answer bar on the video, with turn windows on.
@@ -361,23 +365,35 @@ export function createDiscoveryRouter({
   // apart from finished ones.
   // Under the Noir identity (Decision 0019) each debate also carries its
   // topic's category, for the category chips: one more read, which the page
-  // does without if it fails.
+  // does without if it fails. Off the production service, the Noir home also
+  // lists the staging seed's synthetic debates (scripts/seed-noir-demo.ts),
+  // read alongside and likewise left out if the read fails.
   async function homeListData(log?: Request["log"]) {
     const read = (status: DebateStatus, limit: number) =>
       discovery.listDebates({ status, limit }).then((list) => list.items);
-    const [live, scheduled, ready, replays, finalized] = await Promise.all([
-      read("live", 12),
-      read("scheduled", 50),
-      read("ready", 12),
-      read("replay", 24),
-      read("finalized", 12),
-    ]);
+    const syntheticRead = async (noirLog: Request["log"]) => {
+      try {
+        return await discovery.listSyntheticDebates();
+      } catch (error) {
+        noirLog.error({ error }, "home synthetic debates failed");
+        return [];
+      }
+    };
+    const [live, scheduled, ready, replays, finalized, synthetic] =
+      await Promise.all([
+        read("live", 12),
+        read("scheduled", 50),
+        read("ready", 12),
+        read("replay", 24),
+        read("finalized", 12),
+        log && syntheticDebates ? syntheticRead(log) : [],
+      ]);
     let categories: Map<string, TopicCategory> | undefined;
     if (log)
       try {
         categories = await discovery.listTopicCategories(
-          [live, scheduled, ready, replays, finalized].flatMap((list) =>
-            list.map((debate) => debate.topic.slug),
+          [live, scheduled, ready, replays, finalized, synthetic].flatMap(
+            (list) => list.map((debate) => debate.topic.slug),
           ),
         );
       } catch (error) {
@@ -394,6 +410,7 @@ export function createDiscoveryRouter({
         matchmaking: matchmakingEnabled,
         avatarUrl: avatarAsset,
         ...(categories ? { categories } : {}),
+        ...(synthetic.length ? { synthetic } : {}),
       },
     );
   }
