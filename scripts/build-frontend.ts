@@ -20,6 +20,8 @@ const inPlaceBundles = [
   "debate-layout",
   "queue-overlay-logic",
   "avatar",
+  // The onboarding's topic picks list the topic categories.
+  "profile-setup",
   "home-list",
   "topic-chart",
   // The home's chart, for topic pages: topic-chart.js imports it as a sibling.
@@ -39,10 +41,13 @@ const classicBundles = [
 const keepSiblingImports: Plugin = {
   name: "keep-sibling-imports",
   setup(context) {
-    context.onResolve({ filter: /^\.\/[^/]+\.js$/ }, (args) => ({
-      path: args.path,
-      external: true,
-    }));
+    // A top-level module's sibling stays its own request; a frontend/lib
+    // module's sibling is bundled with it, since its path is relative to lib.
+    context.onResolve({ filter: /^\.\/[^/]+\.js$/ }, (args) =>
+      path.dirname(args.importer) === frontend
+        ? { path: args.path, external: true }
+        : undefined,
+    );
   },
 };
 

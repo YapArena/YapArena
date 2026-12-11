@@ -121,9 +121,10 @@ request), and the landing's own header.
 
 ## The debate room
 
-Built in `public/noir-room.css`, stylesheet only: the page's markup, scripts, data hooks, requests,
-media sessions and the recording template are unchanged (`tests/noir-room.test.js` checks the
-recording page is identical with the switch on).
+Built in `public/noir-room.css`. The page's markup, data hooks, requests, media sessions and the
+recording template are unchanged (`tests/noir-room.test.js` checks the recording page is identical
+with the switch on). On a computer, `frontend/debate-layout.ts` also arranges the room, only with the
+switch on; off, it takes today's path.
 
 - **Phone full screen, upright.** The cameras stay one over the other on a 2 px black seam, and the
   speaker's camera takes a 2 px ring in its side's colour. The clock is an 80 px frosted ring
@@ -138,10 +139,39 @@ recording page is identical with the switch on).
   title.
 - **Phone on its side.** The same parts; the question stays centred over the answers, where the
   app puts it, because the names take the top corners.
-- **Computer and tablet.** The question and the live line are always shown over the video (they
-  waited for a hover), under a dark shade, with the names in the top corners without plates and
-  the frosted clock between them. The answer bar stays under the video and the results stay in
-  the right-hand panel, so the stage carries no results block and there is no "Your call" panel.
+- **Tablet (600 to 959 px wide).** The question and the live line are always shown over the video
+  (they waited for a hover), under a dark shade, with the names in the top corners without plates
+  and the frosted clock between them. The answer bar stays under the video.
+- **Computer (from 960 × 500, the page's one-screen layout).** The prototype's room. The stage
+  fills the window under the header, down to its bottom, with no padding or rounded card; the panel
+  takes 372 px on the right, behind a 1 px line.
+  - The two cameras fill their halves, cropped to fit, on the seam; the speaker's half takes a 2 px
+    line in its side's colour. A replay's recording fills the stage the same way.
+  - Top left, over a dark shade: LIVE and the live line, then the question in large type, then the
+    argument being made now (the scoreboard's line, when the outline is on) with a white rule.
+  - Top right: square glass keys for captions and Enlarge video. The chat-over-video key is gone,
+    because chat is always in the panel.
+  - The clock is the frosted ring on the seam at mid-height. Before the video plays, it waits on
+    the seam above the names, clear of the stage's title and keys.
+  - Each name sits at the bottom left of its half, with its side and, while it speaks, a white Mic
+    tag with the level bars.
+  - Bottom right: the white Call key with the window's clock under it. It opens the page's own
+    answer panel, moved into a popover above it: the same controls and requests, stacked (the
+    turn and its clock, the read, the sizes, then Yes and No). The key is a real button that says
+    it is expanded; focus moves into the popover; Escape or a click elsewhere closes it and gives
+    the key its focus back; tabbing past its end closes it. There is no key while the panel takes
+    no answers.
+  - The last answers are the thin strip along the stage's bottom: green yes share, red track.
+  - Captions sit under the speaker's half, above the names; while the mic's band shows, they move
+    under the clock. The band sits in the middle above the names.
+  - A replay's turn timeline runs along the stage's bottom, above the video's own controls; the
+    names and the Call key rise above it.
+  - The panel: the status line and the speaker's own keys (join, sound, mute, leave) and the
+    operator's controls head it, as the prototype's debater dock does; then the tabs in the
+    prototype's order: Chat (selected first), the outline, the mic, Results and About. A replay's
+    results, under the stage elsewhere, are a tab here. Chat's messages fill the panel, with the
+    field and its key at the bottom.
+  - Enlarge video still works, with the Call key and the stage's parts inside it.
 - **Colour.** Orange stays on the mic's parts (its key, badges, band edge and invite). The page's
   other "ending" cues (the clock's last ten seconds, the ticket's closing clock, the emblem) were
   orange and take Noir's red, as the prototype's timed ring does.
@@ -154,8 +184,8 @@ Left out, and why:
   who speaks or types, so there is no third picture to show. Opening the seam needs an asker video
   track, which is a media-session change and is not made without the founder's go-ahead. The band
   is restyled in place.
-- **The prototype's computer room filling the window** with the call key over the video. The app
-  keeps its stage, its bar under it and its right-hand panel, whose scripts measure the stage.
+- **The prototype's share and report keys over the stage.** Share and report stay in chat's ···
+  menu; the stage shows only keys the app already has.
 - **Captions over the video**, which the app does not show in the full screen today.
 
 ## Stash, Me and Yapper
@@ -220,8 +250,14 @@ Left out, and why:
   not used: it describes the prototype's single slider, and the app asks "Do you agree?" turn by
   turn. The landing keeps "Live video debates. Say if you agree, turn by turn." until the
   founder rules.
-- The prototype's onboarding after sign-in, its Skip key, its step marks and the handle pop-up:
-  see the open points.
+- The onboarding after sign-in follows the founder's answers (2026-12-11), on the prototype's full
+  screen with its step marks: first "Create your profile" on one screen (name, the permanent
+  handle, "Pick your Yapper" from the 30 avatars, the 18+ and terms tick, "Claim my handle"), then
+  "What do you argue about?" (three or more of the eight categories; Continue follows every topic
+  in the picked categories through the existing follow feature, Skip in the top bar follows
+  nothing), then "You're in." with the account's own Yap Coins stash, and the toast
+  "Welcome, <first name>". The prototype's first call is dropped. The pop-up still cannot be closed
+  before the profile exists, and under Noir it replaces the first-run guide's last screen.
 - The page shown after a server error is sent without the page sender (`handleError` in
   `src/app.ts`), so it keeps the current look whatever the switch says.
 - The landing's script still asks the browser for the Dydema headline font, which Noir does not
@@ -392,14 +428,12 @@ and 1440 × 900 with the switch off (against the baseline) and on (against the p
 
 1. The switch, tokens, fonts and kit. **Built.**
 2. Chrome: top bar and wordmark, tabs, the computer and sideways rails, footer, cookie banner,
-   queue strip. **Built.** The handle pop-up moves to pull request 10 with onboarding and the
-   results notice to pull request 9.
+   queue strip. **Built.** The handle pop-up moved to pull request 3 with onboarding.
 3. Every page's body, in one pull request at the founder's request: the debate room (live and
    replay, phones and computers, the mic band restyled in place), Home, Live, Explore and topic
    pages, the Pit with Call out, challenges and the queue overlay, Stash, Me and Yapper, and the
-   landing, About, legal and error pages. **Built.** Not in it: the prototype's onboarding after
-   sign-in and the handle pop-up (the open point below), the seam opening for the asker (the room
-   has no asker camera), moderation, measurement and Bots mode, which keep the current look.
+   landing, About, legal and error pages, and the onboarding after sign-in. **Built.** Not in it:
+   moderation, measurement and Bots mode, which keep the current look.
 
 ## Open points
 
@@ -409,8 +443,6 @@ These are the builder's readings, not founder decisions, and each is settled in 
   [What does not change](#what-does-not-change) (the Yes/No ticket against the prototype's single
   slider, the number of turns, the mic's limits, the daily claim's amount), the control is
   restyled and its behaviour kept, and the founder is asked before any behaviour changes.
-- The prototype's onboarding has a topic-pick step and a first call before the handle step. What
-  each does in the app after sign-in needs the founder's answer.
 - The balance reads "2,500" with the coin icon, not the prototype's "2,500 YC": the header script
   writes the figure with or without the unit depending on the wallet behind it, and the script is
   not changed here.
