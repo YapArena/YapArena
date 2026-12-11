@@ -393,14 +393,12 @@ and 1440 × 900 with the switch off (against the baseline) and on (against the p
 2. Chrome: top bar and wordmark, tabs, the computer and sideways rails, footer, cookie banner,
    queue strip. **Built.** The handle pop-up moves to pull request 10 with onboarding and the
    results notice to pull request 9.
-3. The debate room, live, on phones (upright and on its side).
-4. The debate room, live, on a computer.
-5. The debate room, replay.
-6. Borrow the mic: the panel and the seam.
-7. Home, Live, Explore and topic pages.
-8. The Pit: the queue page, the Create dialog, challenges, the queue overlay.
-9. Stash, Me, Yapper and notifications.
-10. Landing and onboarding, About, errors, legal pages, moderation, measurement, Bots mode.
+3. Every page's body, in one pull request at the founder's request: the debate room (live and
+   replay, phones and computers, the mic band restyled in place), Home, Live, Explore and topic
+   pages, the Pit with Call out, challenges and the queue overlay, Stash, Me and Yapper, and the
+   landing, About, legal and error pages. **Built.** Not in it: the prototype's onboarding after
+   sign-in and the handle pop-up (the open point below), the seam opening for the asker (the room
+   has no asker camera), moderation, measurement and Bots mode, which keep the current look.
 
 ## Open points
 
@@ -417,5 +415,4 @@ These are the builder's readings, not founder decisions, and each is settled in 
   not changed here.
 - A suspected existing bug, fixed only under Noir: the focused "Skip to content" link sits under
   the header (`.skip-link` has `z-index: 10`, the header 20).
-- `CI`'s browser checks run with the switch off. A second pass with it on is proposed with the
-  room pull requests.
+- `CI`'s browser checks run with the switch off. A second pass with it on is proposed.
