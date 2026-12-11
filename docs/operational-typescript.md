@@ -47,6 +47,9 @@ with their side labels and records the founder's review of which side answers ye
 [reviewing which side answers yes](operations.md#review-which-side-answers-yes).
 `generate-web-push-keys.ts` is checked there as well: a one-time command that prints a VAPID key
 pair for web push and reads or stores nothing; see [web push](operations.md#web-push-for-notify-me).
+`seed-noir-demo.ts` is checked there too: a staging-only owner command that writes or removes the
+Noir home's synthetic demo debates and refuses production; see
+[the synthetic demo debates](operations.md#seed-the-noir-homes-synthetic-debates-staging-only).
 
 `verify-coin-testnet.ts` and `verify-coin-testnet-ledger.ts` are checked in the same
 project. Their fixed Base Sepolia/Circle test-asset paths use private disposable
