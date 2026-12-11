@@ -42,19 +42,21 @@ replay, including the recording template; moderation; measurement events; the te
 pages. The ids, data attributes and selectors that browser modules and `npm run verify:browser`
 rely on stay, or change on both sides in the same pull request. No migration and no new runtime
 dependency. The audience mechanism keeps its behaviour and its controls and is only restyled: the
-founder is redesigning it separately.
+founder is redesigning it separately. The one exception is the seam (founder decision 4, approved
+on 2026-12-11 with its media, recording, migration and Privacy Policy changes): see
+[The seam, built](#the-seam-built).
 
 The prototype is a simulation. Its seeded debates, stand-in bots, simulated clocks, pixel avatars
 in place of video, simulated camera prompt, local storage state and "Demo controls" are not ported.
 A feature the prototype shows and the app does not have is not built and not faked under this
-decision: the asker's camera and voice and the "Get ready" flow
-([Decision 0018](0018-borrow-the-mic.md) has no interface for the asker's voice yet), the debater's
-camera toggle, replay speed, "Next room", calling from Home, "takes", the profile statistics and
-followers.
+decision: the debater's camera toggle, replay speed, "Next room", calling from Home, "takes", the
+profile statistics and followers. The asker's camera and voice were added on 2026-12-11 by the
+founder's decision below ("The seam, built").
 
 ## How it is built
 
-One switch, `NOIR_UI_ENABLED` (web service only, default `false`).
+One switch, `NOIR_UI_ENABLED` (default `false`). It is set on the web service. For the seam it is
+also set on the jobs worker, which starts matchmade debates and so picks their recording layout.
 
 - **Off:** every page is served exactly as before. No Noir file is requested.
 - **On:** the page sender marks each page `<html data-noir>`, sets the browser's theme colour to
@@ -180,13 +182,38 @@ Left out, and why:
 
 - **The prototype's single "Call" slider.** The app keeps its Yes and No keys and its ticket
   (sizes and read), restyled: the staking engine and its controls do not change.
-- **The seam opening for the asker (founder decision 4).** The room has no camera for the asker,
-  who speaks or types, so there is no third picture to show. Opening the seam needs an asker video
-  track, which is a media-session change and is not made without the founder's go-ahead. The band
-  is restyled in place.
+- **The seam opening for the asker (founder decision 4)** was left out here and is now built: see
+  "The seam, built" below.
 - **The prototype's share and report keys over the stage.** Share and report stay in chat's ···
   menu; the stage shows only keys the app already has.
 - **Captions over the video**, which the app does not show in the full screen today.
+
+## The seam, built
+
+Founder decision 4, built on 2026-12-11. It works only when `NOIR_UI_ENABLED` and the debate's
+snapshotted mic switch are both on. With Noir off, nothing changes: no asker token, no new
+control, and recordings keep `sides-v1`.
+
+- **The asker's camera and voice.** Before the irreversible Fire, the browser asks for the camera
+  and microphone. If the asker refuses, they type as today. While they hold the live mic, the Mic
+  panel has a Camera key and a Mic key. The rules and the moderation cut are in
+  [Decision 0018](0018-borrow-the-mic.md#asker-camera-and-voice-2026-12-11).
+- **The seam.** It opens once, at the asker's question, after "Yapper incoming", and closes once,
+  after the debater's last answer. It takes 38/24/38 upright on a phone and 36/28/36 wide. The
+  asker's picture is 8:9: their camera, an orange ring for their voice, or "Typed". The band is
+  hidden while the seam is open. The seam opens in 0.7 s and closes in 0.6 s, and does not move
+  under reduced motion. The styles are in `public/noir-seam.css`.
+- **Where things go on a computer.** The question sits above the picture. The clock ring moves
+  under the picture. The names stay in their own columns. On a stage narrower than 1280 px, B's
+  name rises above the Call key.
+- **Where things go on a phone.** Upright, the names stand at the strip's edges and the clock sits
+  on its top corner. On its side, the clock goes to the middle of the top row and the question
+  goes to the left column.
+- **Recording.** New debates record with the layout `sides-seam-v1`. The recording page opens the
+  same seam while the speakers' `seam` attribute names the asker. Replays show it as recorded. An
+  upright phone still cuts a replay into two halves, so during the exchange the asker's picture is
+  split between them.
+- **Captions** leave out the asker's voice. The transcriber listens only to the speakers.
 
 ## Stash, Me and Yapper
 
@@ -434,6 +461,8 @@ and 1440 × 900 with the switch off (against the baseline) and on (against the p
    pages, the Pit with Call out, challenges and the queue overlay, Stash, Me and Yapper, and the
    landing, About, legal and error pages, and the onboarding after sign-in. **Built.** Not in it:
    moderation, measurement and Bots mode, which keep the current look.
+4. The seam (founder decision 4): the asker's camera and voice, the seam in the room and in
+   recordings, and the operator's cut. **Built.**
 
 ## Open points
 

@@ -114,7 +114,8 @@ The [build plan](https://claude.ai/artifact/X3UWh8J7nEAmGSRhGFPjkj) ships in pha
    round 3 ends, a fired mic cuts the running turn (its window refunded after the cut commits, the
    worker retrying both), each exchange turn and the resume turn get their own turn number and
    window, and the asker can end their turn early or put their text on screen.
-3. The asker's live voice, then the synthetic voice.
+3. The asker's live voice, then the synthetic voice. The live voice, with a camera, is built for
+   Noir: see [Asker camera and voice](#asker-camera-and-voice-2026-12-11).
 4. Keep the asker on and extensions. PR 3 is built: a fund opens with each question and extension
    question at the mic's price, `POST /api/debates/:id/mic/keep` holds whole YC cut to what is
    left, reaching the price pays the debaters at once and runs an extension question and answer
@@ -125,8 +126,8 @@ The [build plan](https://claude.ai/artifact/X3UWh8J7nEAmGSRhGFPjkj) ships in pha
 
 ## The interface
 
-Built with the list and the exchange; the asker's voice (phase 3), votes, extra lists and seats
-have no interface yet. `frontend/mic.ts` reads `GET /api/debates/:id/mic` (every 4 seconds live, 2
+Built with the list and the exchange; votes, extra lists and seats have no interface yet, and the
+asker's voice (phase 3) has one only under Noir. `frontend/mic.ts` reads `GET /api/debates/:id/mic` (every 4 seconds live, 2
 while a mic is live or queued) and, signed in, `GET /api/debates/:id/mic/mine`: the viewer's own
 held pledges with the ids a withdrawal names, the mics they fired and what they pledged to the open
 fund. The public read adds `enabled` (the debate started with the mic on) and `turns` (every mic
@@ -184,3 +185,31 @@ a debate that started without the mic shows nothing.
 Shared with [Decision 0017](0017-forecast-duels.md): the count of viewers present
 (`src/features/presence/`) and the void of a cut turn's window (`voidTurnWindow`, reason `turn_cut`)
 come from the forecast duels work; the mic consumes them.
+
+## Asker camera and voice (2026-12-11)
+
+Amended by the founder on 2026-12-11. This builds the asker's live voice (phase 3) and adds their
+camera. It works only when `NOIR_UI_ENABLED` and the debate's snapshotted mic switch are both on.
+The interface is [Decision 0019's seam](0019-noir-identity.md#the-seam-built).
+
+- **What the asker may do.** The holder of the live mic may show their camera and speak. Both are
+  optional. Before the irreversible Fire, the browser asks for the camera and the microphone. If
+  the asker refuses, they type as today, and typing stays available all through the exchange.
+- **When.** The camera is allowed from the question to the debater's last answer. The microphone
+  is allowed only in the asker's own turns (question, follow-up, extension question). Nothing is
+  allowed while the debate is paused.
+- **How.** `POST /api/debates/:id/mic/media` sits behind the mic routes' guards: signed in, this
+  origin, and the current session. It gives only the holder a 120-second LiveKit token. The token
+  can publish and cannot subscribe. Its identity is `asker-<mic id>`, never an account id. The
+  permission loop that moves the debaters' microphones also changes the asker's permissions. A
+  pause takes away everything they publish until the debate resumes. The loop removes the asker
+  from the room when the mic ends, the debate ends, or an operator cuts them.
+- **Consent.** The asker accepted the terms when they created their profile. The Privacy Policy
+  says LiveKit also carries the video and voice of a viewer who borrows the mic, and that
+  recordings include them.
+- **Moderation.** An operator can cut an asker's camera and voice with "Cut asker's camera and
+  voice", next to the other operator controls. The cut is recorded in the event history
+  (`mic_asker_cut`) and holds for the rest of that mic. The asker can still type.
+- **Recording.** The asker is in the recording and the replay. New debates record with the layout
+  `sides-seam-v1` (migration `1795500000000`).
+- **Captions** leave out the asker's voice. The transcriber listens only to `speaker-` identities.
