@@ -534,6 +534,7 @@ export function createDiscoveryRouter({
             micEnabled,
             duelWindowsEnabled,
             autoWatch,
+            noir && micEnabled,
           ),
         )
       : html(response, renderNotFound(origin), 404);

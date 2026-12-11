@@ -440,6 +440,8 @@ export function renderDebate(
   mic = false,
   duels = false,
   autoWatch = false,
+  // Decision 0019, founder decision 4: NOIR_UI_ENABLED with the mic on.
+  seam = false,
 ) {
   const canonical = `${origin}/debates/${path(debate.slug)}`;
   return layout(
@@ -458,6 +460,7 @@ export function renderDebate(
       mic,
       duels,
       autoWatch,
+      seam,
     ),
     // The share tags, then the headline font, preloaded exactly as the landing
     // does, at the unversioned URL site.css resolves, so it downloads once.

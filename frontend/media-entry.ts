@@ -1,4 +1,8 @@
-import type { LocalTrackPublication } from "livekit-client";
+import type {
+  LocalTrackPublication,
+  RemoteParticipant,
+  RemoteTrack,
+} from "livekit-client";
 import type {
   DeviceChoices,
   MediaError,
@@ -30,7 +34,13 @@ import { Room, RoomEvent, Track } from "livekit-client";
 import { mediaPresentation } from "./media-presentation.js";
 import { speakerButtonState, stopMediaSession } from "./media-session.js";
 import { joinSpeaker } from "./media-speaker.js";
-import { createMediaTracks, sideFromMetadata } from "./media-tracks.js";
+import {
+  askerFromMetadata,
+  createMediaTracks,
+  sideFromMetadata,
+} from "./media-tracks.js";
+import { ownAskers, setRemoteSeat } from "./asker-seat.js";
+import { startAskerMedia } from "./media-asker.js";
 import { speakingSide, type TurnDetail } from "./debate-layout-model.js";
 import {
   createDeadlineFollower,
@@ -65,49 +75,58 @@ if (root) {
   const videos = root.querySelector<HTMLElement>("[data-media-videos]")!;
   const diagnostics = createMediaDiagnostics();
   window.yapMediaDiagnostics = diagnostics;
-  const mediaTracks = createMediaTracks(videos, (node, track, identity) => {
-    if (identity === room?.localParticipant.identity) return;
-    const observedRoom = room;
-    let stability:
-      | { epoch: number; start: number; last: number; confirmed: boolean }
-      | undefined;
-    return observePlayback(node, {
-      kind: track.kind as MediaKind,
-      diagnostics,
-      expected: () =>
-        !disposed &&
-        !document.hidden &&
-        navigator.onLine &&
-        room === observedRoom &&
-        !track.isMuted &&
-        eventStatus === "live",
-      onProgress(at) {
-        if (track.kind !== "video") return;
-        const epoch = recovery.connectionGeneration;
-        if (
-          !stability ||
-          stability.epoch !== epoch ||
-          at - stability.last > 3000
-        )
-          stability = { epoch, start: at, last: at, confirmed: false };
-        stability.last = at;
-        if (
-          !stability.confirmed &&
-          at - stability.start >= 10000 &&
-          recovery.playbackStable(stability.epoch)
-        ) {
-          stability.confirmed = true;
-          diagnostics.record("recovery_stable", {
-            kind: "video",
-            windowMs: 10000,
-          });
-        }
-      },
-      onInterruption() {
-        stability = undefined;
-      },
-    });
-  });
+  // Decision 0019, founder decision 4: under Noir with the mic on, the seat
+  // the seam opens for the asker takes their camera.
+  const seatPicture = document.querySelector<HTMLElement>(
+    "[data-mic-seat-picture]",
+  );
+  const mediaTracks = createMediaTracks(
+    videos,
+    (node, track, identity) => {
+      if (identity === room?.localParticipant.identity) return;
+      const observedRoom = room;
+      let stability:
+        | { epoch: number; start: number; last: number; confirmed: boolean }
+        | undefined;
+      return observePlayback(node, {
+        kind: track.kind as MediaKind,
+        diagnostics,
+        expected: () =>
+          !disposed &&
+          !document.hidden &&
+          navigator.onLine &&
+          room === observedRoom &&
+          !track.isMuted &&
+          eventStatus === "live",
+        onProgress(at) {
+          if (track.kind !== "video") return;
+          const epoch = recovery.connectionGeneration;
+          if (
+            !stability ||
+            stability.epoch !== epoch ||
+            at - stability.last > 3000
+          )
+            stability = { epoch, start: at, last: at, confirmed: false };
+          stability.last = at;
+          if (
+            !stability.confirmed &&
+            at - stability.start >= 10000 &&
+            recovery.playbackStable(stability.epoch)
+          ) {
+            stability.confirmed = true;
+            diagnostics.record("recovery_stable", {
+              kind: "video",
+              windowMs: 10000,
+            });
+          }
+        },
+        onInterruption() {
+          stability = undefined;
+        },
+      });
+    },
+    seatPicture,
+  );
   const viewerButton = root.querySelector<HTMLButtonElement>(
     "[data-media-viewer]",
   )!;
@@ -334,6 +353,34 @@ if (root) {
     stopPreparedMicrophone();
     await stopMediaSession(previousRoom, mediaTracks);
   }
+  // A remote track goes to its side, or, for the asker (Decision 0019), to
+  // their seat; this page's own asker connection is never played back.
+  function attachRemote(track: RemoteTrack, participant: RemoteParticipant) {
+    if (ownAskers.has(participant.identity)) return;
+    mediaTracks.attach(
+      track,
+      participant.identity,
+      sideFromMetadata(participant.metadata),
+      false,
+      askerFromMetadata(participant.metadata),
+    );
+  }
+  function paintSeat(current: Room) {
+    if (!seatPicture) return;
+    const asker = [...current.remoteParticipants.values()].find(
+      (participant) =>
+        askerFromMetadata(participant.metadata) &&
+        !ownAskers.has(participant.identity),
+    );
+    const camera = asker?.getTrackPublication(Track.Source.Camera);
+    const microphone = asker?.getTrackPublication(Track.Source.Microphone);
+    setRemoteSeat({
+      camera: Boolean(camera?.track && !camera.isMuted),
+      voice: Boolean(microphone?.track && !microphone.isMuted),
+      muted: Boolean(microphone?.isMuted),
+      cameraWanted: Boolean(camera),
+    });
+  }
   async function connect(token: string, url: string) {
     const epoch = recovery.generation;
     const previousRoom = room;
@@ -347,23 +394,30 @@ if (root) {
     room = nextRoom;
     nextRoom.on(
       RoomEvent.TrackSubscribed,
-      (track, _publication, participant) =>
-        room === nextRoom &&
-        mediaTracks.attach(
-          track,
-          participant.identity,
-          sideFromMetadata(participant.metadata),
-        ),
+      (track, _publication, participant) => {
+        if (room !== nextRoom) return;
+        attachRemote(track, participant);
+        paintSeat(nextRoom);
+      },
+    );
+    nextRoom.on(RoomEvent.TrackUnsubscribed, (track) => {
+      if (room !== nextRoom) return;
+      mediaTracks.detach(track);
+      paintSeat(nextRoom);
+    });
+    nextRoom.on(RoomEvent.ParticipantDisconnected, (participant) => {
+      if (room !== nextRoom) return;
+      mediaTracks.removeParticipant(participant.identity);
+      paintSeat(nextRoom);
+    });
+    // Decision 0019: the asker's camera or voice going off changes their seat.
+    nextRoom.on(
+      RoomEvent.TrackMuted,
+      () => room === nextRoom && paintSeat(nextRoom),
     );
     nextRoom.on(
-      RoomEvent.TrackUnsubscribed,
-      (track) => room === nextRoom && mediaTracks.detach(track),
-    );
-    nextRoom.on(
-      RoomEvent.ParticipantDisconnected,
-      (participant) =>
-        room === nextRoom &&
-        mediaTracks.removeParticipant(participant.identity),
+      RoomEvent.TrackUnmuted,
+      () => room === nextRoom && paintSeat(nextRoom),
     );
     nextRoom.on(RoomEvent.Reconnecting, () => {
       if (room === nextRoom) {
@@ -433,12 +487,8 @@ if (root) {
     sound.hidden = nextRoom.canPlaybackAudio;
     for (const participant of nextRoom.remoteParticipants.values())
       for (const publication of participant.trackPublications.values())
-        if (publication.track)
-          mediaTracks.attach(
-            publication.track,
-            participant.identity,
-            sideFromMetadata(participant.metadata),
-          );
+        if (publication.track) attachRemote(publication.track, participant);
+    paintSeat(nextRoom);
     return nextRoom;
   }
   async function connectAsViewer(automatic = false, isCurrent = () => true) {
@@ -658,6 +708,15 @@ if (root) {
           !window.confirm("End this debate now? This cannot be undone.")
         )
           return;
+        // Decision 0019: the asker stays off camera and muted for the rest
+        // of their mic; they can still type.
+        if (
+          action === "cut-asker" &&
+          !window.confirm(
+            "Turn off this asker's camera and voice for the rest of their mic?",
+          )
+        )
+          return;
         const reason = operator
           .querySelector<HTMLInputElement>("[data-media-reason]")!
           .value.trim();
@@ -698,6 +757,9 @@ if (root) {
         (event.currentTarget as HTMLButtonElement).disabled = false;
       }
     });
+  // Decision 0019, founder decision 4: the asker's own camera and voice.
+  const micArena = root.closest<HTMLElement>("[data-arena][data-mic]");
+  if (seatPicture && micArena) startAskerMedia(micArena, id);
   let publicRevision = "0";
   // Room signals wait for the first status read, and stop after the status
   // endpoint refuses this page (401/403/404) until a later read succeeds.
@@ -760,11 +822,14 @@ if (root) {
         void replayPlayer.prepare().catch(() => {});
       for (const button of operator.querySelectorAll<HTMLButtonElement>(
         "[data-media-action]",
-      ))
+      )) {
+        // Decision 0019: the asker's cut follows the seam (media-asker.ts).
+        if (button.dataset.mediaAction === "cut-asker") continue;
         button.hidden =
           !presentation.actions[
             button.dataset.mediaAction as keyof typeof presentation.actions
           ];
+      }
       if (
         (
           ["ended", "replay", "finalized", "cancelled"] as readonly (

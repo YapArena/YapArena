@@ -95,6 +95,13 @@ it("uses viewer-only small camera subscriptions and releases preview tracks/room
       this.subscribed = value;
     },
   };
+  const askerVideo = {
+    kind: Track.Kind.Video,
+    source: Track.Source.Camera,
+    setSubscribed(value) {
+      this.subscribed = value;
+    },
+  };
   class FakeRoom {
     constructor(options) {
       assert.equal(options.adaptiveStream, false);
@@ -103,10 +110,19 @@ it("uses viewer-only small camera subscriptions and releases preview tracks/room
         [
           "speaker",
           {
+            identity: "speaker-1",
             trackPublications: new Map([
               ["video", video],
               ["audio", audio],
             ]),
+          },
+        ],
+        // Decision 0019: a viewer who borrows the mic is never previewed.
+        [
+          "asker",
+          {
+            identity: "asker-1",
+            trackPublications: new Map([["video", askerVideo]]),
           },
         ],
       ]);
@@ -142,6 +158,7 @@ it("uses viewer-only small camera subscriptions and releases preview tracks/room
     assert.equal(video.subscribed, true);
     assert.equal(video.quality, VideoQuality.LOW);
     assert.equal(audio.subscribed, false);
+    assert.equal(askerVideo.subscribed, false);
     const track = {
       kind: Track.Kind.Video,
       attach(node) {
@@ -164,7 +181,9 @@ it("uses viewer-only small camera subscriptions and releases preview tracks/room
     preview.stop();
     assert.equal(instance.connected, false);
     assert.equal(track.detached, true);
-    instance.events.get(RoomEvent.TrackPublished)(audio);
+    instance.events.get(RoomEvent.TrackPublished)(audio, {
+      identity: "speaker-1",
+    });
     instance.events.get(RoomEvent.TrackSubscribed)({ kind: Track.Kind.Audio });
     instance.events.get(RoomEvent.Disconnected)();
     assert.equal(unavailable, 1);

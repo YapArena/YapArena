@@ -37,6 +37,14 @@ import {
   type Side,
 } from "./mic-model.js";
 import { shareMic } from "./mic-state.js";
+import {
+  choiceKey,
+  nextSeamState,
+  SEAM_CLOSE_MS,
+  seamView,
+  type MediaChoice,
+  type SeamState,
+} from "./seam-model.js";
 import { PHONE_WATCH_QUERY } from "./watch-phone.js";
 
 const arena = document.querySelector<HTMLElement>("[data-arena][data-mic]");
@@ -187,7 +195,11 @@ function start(arena: HTMLElement) {
   const incoming = arena.querySelector<HTMLElement>("[data-mic-incoming]");
   const invite = arena.querySelector<HTMLButtonElement>("[data-mic-invite]");
   const announce = arena.querySelector<HTMLElement>("[data-mic-announce]");
+  // Decision 0019, founder decision 4: the asker's seat, only under Noir
+  // with the mic on (src/features/discovery/debate-web.ts).
+  const seat = arena.querySelector<HTMLElement>("[data-mic-seat]");
   const phone = matchMedia(PHONE_WATCH_QUERY);
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
   const setText = (node: Element | null, text: string) => {
     if (node && node.textContent !== text) node.textContent = text;
@@ -685,8 +697,10 @@ function start(arena: HTMLElement) {
       window.clearTimeout(incomingTimer);
       incomingTimer = window.setTimeout(() => {
         incoming.hidden = true;
+        renderSeam();
       }, INCOMING_MS);
     }
+    renderSeam();
     // Each mic turn is said once, with the words on screen.
     const current = mic?.turn ?? null;
     if (view && current && current.turnNumber !== spokenTurn) {
@@ -696,6 +710,79 @@ function start(arena: HTMLElement) {
         `${starting ? `${starting.spoken} ` : ""}${view.kicker}. ${view.line}.${view.text ? ` ${view.text}` : ""}`,
       );
     }
+  }
+
+  // ---- The seam (Decision 0019, founder decision 4) ----
+  // From the asker's question to the debater's last answer the seam between
+  // the debaters opens for the asker's seat, once the "Yapper incoming"
+  // animation has played; the band's words move into the seat. The workspace
+  // carries data-seam="open", then "closing" for the 0.6 s it takes to close
+  // (public/noir-seam.css), and nothing after.
+  let seamState: SeamState = null;
+  let seamTimer = 0;
+  function renderSeam() {
+    if (!seat) return;
+    const view = seamView(mic, own);
+    const open = Boolean(view) && incoming?.hidden !== false;
+    const next = nextSeamState(seamState, open, reducedMotion.matches);
+    if (next !== seamState) {
+      seamState = next;
+      window.clearTimeout(seamTimer);
+      if (next) arena.dataset.seam = next;
+      else delete arena.dataset.seam;
+      if (next === "closing")
+        seamTimer = window.setTimeout(() => {
+          seamState = null;
+          delete arena.dataset.seam;
+          seat.hidden = true;
+        }, SEAM_CLOSE_MS);
+    }
+    show(seat, seamState !== null);
+    const words = bandView(mic, names);
+    if (!view || !words) return;
+    setText(seat.querySelector("[data-mic-seat-name]"), view.asker ?? "Asker");
+    setText(seat.querySelector("[data-mic-seat-kicker]"), words.line);
+    const text = seat.querySelector<HTMLElement>("[data-mic-seat-text]");
+    setText(text, words.text);
+    show(text, words.text !== "");
+    seat.dataset.asking = String(words.asking);
+  }
+
+  // Before an irreversible Fire, where the asker gets a camera and a voice,
+  // the browser asks for them once; refused, the asker types as today. The
+  // answer is kept for media-asker.ts, which goes on air with it.
+  let gettingReady = false;
+  async function getReady() {
+    let choice: MediaChoice = "text";
+    const devices = navigator.mediaDevices;
+    const tryDevices = async (constraints: MediaStreamConstraints) => {
+      const stream = await devices.getUserMedia(constraints);
+      for (const track of stream.getTracks()) track.stop();
+    };
+    if (typeof devices?.getUserMedia === "function")
+      try {
+        await tryDevices({ video: true, audio: true });
+        choice = "camera";
+      } catch {
+        try {
+          await tryDevices({ audio: true });
+          choice = "voice";
+        } catch {
+          choice = "text";
+        }
+      }
+    try {
+      sessionStorage.setItem(choiceKey(debateId), choice);
+    } catch {
+      // Without storage the asker starts off camera and can turn it on.
+    }
+    say(
+      choice === "camera"
+        ? "Your camera and mic are ready."
+        : choice === "voice"
+          ? "Your mic is ready. Your camera stays off."
+          : "Your camera and mic stay off. You can type your question.",
+    );
   }
 
   // ---- "Yappers, the mic is open": the phone full screen's invitation ----
@@ -805,7 +892,17 @@ function start(arena: HTMLElement) {
     }
     fireTop?.addEventListener("click", () => {
       const id = fireTop.dataset.question;
-      if (!id || !arm(`fire:${id}`)) return;
+      if (!id || gettingReady) return;
+      // Decision 0019: the devices first, then the press that fires.
+      if (seat && mic?.seam && armed?.key !== `fire:${id}`) {
+        gettingReady = true;
+        void getReady().finally(() => {
+          gettingReady = false;
+          arm(`fire:${id}`);
+        });
+        return;
+      }
+      if (!arm(`fire:${id}`)) return;
       void write<{ state: "live" | "queued" }>(
         `/questions/${id}/fire`,
         "POST",
