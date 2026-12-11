@@ -220,8 +220,14 @@ Left out, and why:
   not used: it describes the prototype's single slider, and the app asks "Do you agree?" turn by
   turn. The landing keeps "Live video debates. Say if you agree, turn by turn." until the
   founder rules.
-- The prototype's onboarding after sign-in, its Skip key, its step marks and the handle pop-up:
-  see the open points.
+- The onboarding after sign-in follows the founder's answers (2026-12-11), on the prototype's full
+  screen with its step marks: first "Create your profile" on one screen (name, the permanent
+  handle, "Pick your Yapper" from the 30 avatars, the 18+ and terms tick, "Claim my handle"), then
+  "What do you argue about?" (three or more of the eight categories; Continue follows every topic
+  in the picked categories through the existing follow feature, Skip in the top bar follows
+  nothing), then "You're in." with the account's own Yap Coins stash, and the toast
+  "Welcome, <first name>". The prototype's first call is dropped. The pop-up still cannot be closed
+  before the profile exists, and under Noir it replaces the first-run guide's last screen.
 - The page shown after a server error is sent without the page sender (`handleError` in
   `src/app.ts`), so it keeps the current look whatever the switch says.
 - The landing's script still asks the browser for the Dydema headline font, which Noir does not
@@ -392,14 +398,12 @@ and 1440 × 900 with the switch off (against the baseline) and on (against the p
 
 1. The switch, tokens, fonts and kit. **Built.**
 2. Chrome: top bar and wordmark, tabs, the computer and sideways rails, footer, cookie banner,
-   queue strip. **Built.** The handle pop-up moves to pull request 10 with onboarding and the
-   results notice to pull request 9.
+   queue strip. **Built.** The handle pop-up moved to pull request 3 with onboarding.
 3. Every page's body, in one pull request at the founder's request: the debate room (live and
    replay, phones and computers, the mic band restyled in place), Home, Live, Explore and topic
    pages, the Pit with Call out, challenges and the queue overlay, Stash, Me and Yapper, and the
-   landing, About, legal and error pages. **Built.** Not in it: the prototype's onboarding after
-   sign-in and the handle pop-up (the open point below), the seam opening for the asker (the room
-   has no asker camera), moderation, measurement and Bots mode, which keep the current look.
+   landing, About, legal and error pages, and the onboarding after sign-in. **Built.** Not in it:
+   moderation, measurement and Bots mode, which keep the current look.
 
 ## Open points
 
@@ -409,8 +413,6 @@ These are the builder's readings, not founder decisions, and each is settled in 
   [What does not change](#what-does-not-change) (the Yes/No ticket against the prototype's single
   slider, the number of turns, the mic's limits, the daily claim's amount), the control is
   restyled and its behaviour kept, and the founder is asked before any behaviour changes.
-- The prototype's onboarding has a topic-pick step and a first call before the handle step. What
-  each does in the app after sign-in needs the founder's answer.
 - The balance reads "2,500" with the coin icon, not the prototype's "2,500 YC": the header script
   writes the figure with or without the unit depending on the wallet behind it, and the script is
   not changed here.
