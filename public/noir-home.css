@@ -390,8 +390,8 @@ html[data-noir] .home-spark-down .home-spark-line {
 
 /* Live debates: the prototype's live card. Two halves, each filled by that
    side's avatar, large and pixelated, with the speaker's name and side at
-   the bottom; the Live tag over them; then the question and its topic. On
-   phones the cards are one line that scrolls sideways and snaps; a single
+   the bottom; the Live tag over them; then the question and its topic. The
+   cards are one line that scrolls sideways and snaps; on a phone a single
    card takes the whole line. */
 html[data-noir] .home-cards {
   display: flex;
@@ -542,6 +542,14 @@ html[data-noir] .home-stage .tag {
   left: 8px;
   z-index: 1;
 }
+/* The prototype's live card wears an orange Live tag with dark words. */
+html[data-noir] .home-stage .tag-live {
+  background: var(--noir-mic);
+  color: #1a0d00;
+}
+html[data-noir] .home-stage .tag-live .live-pixel {
+  background: #1a0d00;
+}
 html[data-noir] .home-card-copy {
   display: flex;
   flex-direction: column;
@@ -649,15 +657,16 @@ html[data-noir] .home-row:hover .btn-outline {
   html[data-noir] .home-row-title {
     font-size: 1rem;
   }
-  /* A computer: the live cards two to a row. */
+  /* A computer: the same sideways line, wider apart, with a sliver of the
+     next card showing; a single card keeps the same width. */
   html[data-noir] .home-cards {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 16px;
-    overflow: visible;
+    scroll-snap-type: x proximity;
   }
-  html[data-noir] .home-card:focus-visible {
-    outline-offset: 3px;
+  html[data-noir] .home-cards > li,
+  html[data-noir] .home-cards > li:only-child {
+    flex-basis: min(44%, 32rem);
+    scroll-snap-align: start;
   }
   html[data-noir] .home-card-copy {
     padding: 14px 18px 18px;

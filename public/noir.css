@@ -67,7 +67,7 @@ html[data-noir] {
   --noir-no: #ff5a5f;
   --noir-yes-tint: rgba(61, 220, 132, 0.15);
   --noir-no-tint: rgba(255, 90, 95, 0.16);
-  /* Orange is the mic's colour and nothing else's. */
+  /* Orange is the mic's colour, and the Live tag on Home's live cards. */
   --noir-mic: #ff8a1f;
   --noir-display: "Chakra Petch", "Arial Narrow", Arial, sans-serif;
   --noir-body: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
