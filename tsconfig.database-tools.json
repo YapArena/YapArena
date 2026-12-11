@@ -39,6 +39,7 @@
     "scripts/verify-measurement.ts",
     "scripts/smoke-staging.ts",
     "scripts/seed-discovery.ts",
+    "scripts/seed-noir-demo.ts",
     "scripts/migration-exports.d.ts",
     "scripts/stage-transcriber.ts",
     "scripts/transcriber-runtime-modules.ts",

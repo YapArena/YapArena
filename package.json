@@ -29,6 +29,7 @@
     "verify:database-isolation": "npm run build && node scripts/verify-database-isolation.ts",
     "inventory:database": "node scripts/inventory-database.ts",
     "seed:discovery": "node --env-file-if-exists=.env scripts/seed-discovery.ts",
+    "seed:noir-demo": "node --env-file-if-exists=.env scripts/seed-noir-demo.ts",
     "initialize": "node scripts/initialize-project.js",
     "verify:community-delivery": "npm run build && COMMUNITY_DURABLE_TRIAL=1 node scripts/verify-community-local.ts",
     "verify:media-packaging": "node scripts/verify-media-packaging.ts",
