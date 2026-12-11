@@ -289,6 +289,39 @@ the tests rely on stays. Live, Explore and the topic pages change in their style
 Not built: the search bar that slides away on scroll (it needs a script), video inside Home's
 cards (Home has no media), and "calls riding".
 
+## The Pit
+
+Built in pull request 8 (`public/noir-pit.css`): a stylesheet only, with no change to a script, a
+page's markup, a request or a timer.
+
+- **The Pit (`/queue`).** Each open question is a panel with the prototype's tick: the question, a
+  mono line for its category and who is waiting, then one cut-corner key per side. A drawn mark
+  tells the sides apart, green and up for the side that answers yes, red and down for the side
+  that answers no, and the side you queued on is filled with its colour. Two columns from 1200 px.
+- **Call out (`/match`) and the new-question sheet.** The app's forms, field for field, as the
+  founder ruled: Noir's mono labels, fields and keys only. The two tabs and Now / Propose times
+  are squared, the live-opinions switch is squared and white when on, and its caution is marked
+  in white, because orange is the mic's. The sheet's side choice is two keys over the same two
+  radio buttons.
+- **A challenge to debate now.** A centred card, and under 600 px a sheet with a white top edge.
+  Accept takes a row; Decline and Later share the next.
+- **The queue overlay.** The same content, order and timing ([how it works](../queue-overlay.md)).
+  Chakra Petch for the timers, the headline, the quote and the topic; Share Tech Mono for the
+  labels and the quote's author, in white; the kit's keys; the two speakers are panels with square
+  side tags. The last 10 seconds of the countdown are Noir's red in place of coral: the overlay
+  sets `--warning`, which its script reads for the ring. The logo image is not shown: the
+  prototype's queue screen has none.
+- **Spelling.** The overlay's script writes its capitals with U shown as V, for the Dydema face,
+  beside the real spelling for screen readers. Noir shows the real spelling and hides the other.
+  So the headline changes in place and rises in, where the Dydema line slides, and the three dots
+  after "Finding other humans" do not pulse. "In queue" has no spoken twin, so the stylesheet
+  writes it; `tests/noir-pit.test.js` fails if the script's label changes.
+
+Not in pull request 8, because each needs a script or markup change: the prototype's words on a
+question's keys ("Argue yes") and its waiting card with Open and Leave, the sliding headline and
+its dots, the Λ capitals, and the emblem's ember in red (the script draws it in one of the visit's
+five colours). A topic page's side buttons are styled with the topic page.
+
 ## Tokens
 
 `tests/design-tokens.test.js` pins these values in `public/noir.css`.
