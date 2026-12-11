@@ -269,12 +269,11 @@ export function startAskerMedia(arena: HTMLElement, debateId: string) {
     const canCamera = Boolean(current) && sources.includes(1);
     const canMicrophone = Boolean(current) && sources.includes(2);
 
+    // Toggle keys keep their names; pressed means on.
     cameraKey!.disabled = !canCamera;
-    setText(cameraKey!, cameraOn ? "Camera on" : "Camera off");
-    cameraKey!.setAttribute("aria-pressed", String(!cameraOn));
+    cameraKey!.setAttribute("aria-pressed", String(cameraOn));
     muteKey!.disabled = !canMicrophone;
-    setText(muteKey!, microphoneOn ? "Mic on" : "Muted");
-    muteKey!.setAttribute("aria-pressed", String(!microphoneOn));
+    muteKey!.setAttribute("aria-pressed", String(microphoneOn));
     setText(
       note!,
       words ??

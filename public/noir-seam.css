@@ -420,16 +420,31 @@ html[data-noir]
   left: auto;
   scale: 0.82;
 }
+/* The names stand at the strip's edges: A above it, B under it. */
+html[data-noir]
+  .arena-page
+  .arena-workspace[data-seam][data-watch-orientation="vertical"]
+  .watch-tag[data-side="A"] {
+  bottom: calc(62% + 10px);
+}
+html[data-noir]
+  .arena-page
+  .arena-workspace[data-seam][data-watch-orientation="vertical"]
+  .watch-tag[data-side="B"] {
+  top: calc(62% + 10px);
+}
 
 /* ---- The phone on its side: the same centre column, the picture at the
-   foot, the words above it ---- */
+   foot above the answer keys, the words above it. The middle of the top
+   row is the one free spot, so the clock goes there; the question keeps to
+   the left column. ---- */
 html[data-noir]
   .arena-page
   .arena-workspace[data-watch="open"][data-watch-orientation="horizontal"]
   .mic-seat {
   z-index: 2;
   align-items: center;
-  padding: 64px 0 0;
+  padding: 64px 0 calc(max(14px, env(safe-area-inset-bottom, 0px)) + 62px);
 }
 html[data-noir]
   .arena-page
@@ -437,8 +452,26 @@ html[data-noir]
   .mic-seat-picture {
   width: auto;
   max-width: 100%;
-  height: calc(100% - 140px);
+  height: calc(100% - 78px);
   min-height: 0;
+}
+html[data-noir]
+  .arena-page
+  .arena-workspace[data-seam][data-watch-orientation="horizontal"]
+  .arena-video-surface
+  .watch-clock {
+  top: max(4px, env(safe-area-inset-top, 0px));
+  bottom: auto;
+  left: calc(50% - 36px);
+  scale: 0.7;
+}
+html[data-noir]
+  .arena-page
+  .arena-workspace[data-seam][data-watch-orientation="horizontal"]
+  .watch-question {
+  left: var(--watch-side);
+  width: calc(36% - var(--watch-side) - 16px);
+  text-align: left;
 }
 html[data-noir]
   .arena-page
@@ -458,6 +491,84 @@ html[data-noir]
   line-clamp: 3;
 }
 
+/* ---- The computer room: the centre column holds the question over the
+   picture, and the clock ring moves under the picture, clear of the names
+   and the Call key ---- */
+@media (min-width: 960px) and (min-height: 500px) {
+  html[data-noir] .arena-page .arena-workspace .mic-seat {
+    padding-bottom: 104px;
+  }
+  html[data-noir] .arena-page .arena-workspace .stage-tag {
+    transition:
+      background 0.2s,
+      color 0.2s,
+      left 0.6s var(--seam-ease),
+      max-width 0.6s var(--seam-ease);
+  }
+  html[data-noir] .arena-page .arena-workspace .stage-clock {
+    transition:
+      top 0.6s var(--seam-ease),
+      scale 0.6s var(--seam-ease);
+  }
+  html[data-noir]
+    .arena-page
+    .arena-workspace[data-seam="open"]
+    .arena-video-surface
+    .stage-clock {
+    top: calc(100% - 58px);
+    bottom: auto;
+    transform: translate(-50%, -50%);
+    scale: 0.86;
+    transition-duration: 0.7s;
+  }
+  html[data-noir]
+    .arena-page
+    .arena-workspace[data-seam="open"]
+    .stage-tag[data-stage-tag] {
+    max-width: calc(36% - 56px);
+    transition-duration: 0.7s;
+  }
+  html[data-noir]
+    .arena-page
+    .arena-workspace[data-seam="open"]
+    .stage-tag[data-stage-tag="B"] {
+    left: calc(64% + 28px);
+  }
+  /* B's name stops short of the Call key; on a narrower stage it stands
+     above it. */
+  html[data-noir]
+    .arena-page
+    .arena-workspace[data-seam="open"]:has(.noir-call:not([hidden]))
+    .stage-tag[data-stage-tag="B"] {
+    max-width: calc(36% - 148px);
+  }
+  /* The words under each debater's own column. */
+  html[data-noir]
+    .arena-page
+    .arena-workspace[data-seam]:has(.mic-band)
+    .live-captions-text {
+    top: auto;
+    bottom: 124px;
+    left: 18%;
+    max-width: 30%;
+  }
+  html[data-noir]
+    .arena-page
+    .arena-workspace[data-seam][data-active-side="B"]:has(.mic-band)
+    .live-captions-text {
+    left: 82%;
+  }
+}
+@media (min-width: 960px) and (max-width: 1279px) and (min-height: 500px) {
+  html[data-noir]
+    .arena-page
+    .arena-workspace[data-seam="open"]:has(.noir-call:not([hidden]))
+    .stage-tag[data-stage-tag="B"] {
+    bottom: 108px;
+    max-width: calc(36% - 56px);
+  }
+}
+
 /* ---- The asker's own keys, in the Mic panel ---- */
 html[data-noir] .arena-page .mic-media {
   display: grid;
@@ -471,7 +582,7 @@ html[data-noir] .arena-page .mic-media {
 html[data-noir] .arena-page .mic-media[hidden] {
   display: none;
 }
-html[data-noir] .arena-page .mic-media .mic-media-key[aria-pressed="false"] {
+html[data-noir] .arena-page .mic-media .mic-media-key[aria-pressed="true"] {
   border-color: var(--noir-mic);
   background: var(--noir-mic);
   color: #1a0d00;
@@ -495,6 +606,14 @@ html[data-noir] .arena-page .mic-media-note:empty {
     :is(.media-videos, .arena-frames, .watch-cams, .mic-seat),
   html[data-noir] .arena-page .mic-seat-ring {
     animation: none !important;
+  }
+  html[data-noir] .arena-page .arena-workspace .stage-tag {
+    transition:
+      background 0.2s,
+      color 0.2s !important;
+  }
+  html[data-noir] .arena-page .arena-workspace .stage-clock {
+    transition: none !important;
   }
   html[data-noir] .arena-page .mic-seat-picture {
     transition: none;

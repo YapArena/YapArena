@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
 
-import { createMediaTracks, sideFromMetadata } from "../public/media-tracks.js";
+import {
+  askerFromMetadata,
+  createMediaTracks,
+  sideFromMetadata,
+} from "../public/media-tracks.js";
 
 function fakeContainer() {
   const nodes = [];
@@ -157,4 +161,34 @@ it("marks only the speaker's own camera as a mirrored self view", () => {
   assert.equal(ownNode.dataset.self, "");
   assert.equal("self" in otherNode.dataset, false);
   assert.equal("self" in microphoneNode.dataset, false);
+});
+
+// Decision 0019: the asker's camera goes to their seat, not between the
+// debaters' cameras; their voice plays with the others.
+it("reads an asker from token metadata and seats only their camera", () => {
+  assert.equal(askerFromMetadata('{"role":"asker"}'), true);
+  for (const metadata of [undefined, "", '{"side":"A"}', "{", '{"role":1}'])
+    assert.equal(askerFromMetadata(metadata), false, `${metadata}`);
+  const container = fakeContainer();
+  const seat = fakeContainer();
+  const tracks = createMediaTracks(container, undefined, seat);
+  tracks.attach(fakeTrack(container), "speaker-a", "A");
+  tracks.attach(fakeTrack(seat), "asker-mic-1", null, false, true);
+  tracks.attach(
+    fakeTrack(container, "audio"),
+    "asker-mic-1",
+    null,
+    false,
+    true,
+  );
+  assert.equal(seat.nodes.length, 1);
+  assert.equal(seat.nodes[0].tagName, "VIDEO");
+  assert.equal(seat.nodes[0].dataset.asker, "");
+  assert.deepEqual(
+    container.nodes.map((node) => [node.tagName, node.dataset.participant]),
+    [
+      ["VIDEO", "speaker-a"],
+      ["AUDIO", "asker-mic-1"],
+    ],
+  );
 });

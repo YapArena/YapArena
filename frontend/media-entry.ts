@@ -77,9 +77,8 @@ if (root) {
   window.yapMediaDiagnostics = diagnostics;
   // Decision 0019, founder decision 4: under Noir with the mic on, the seat
   // the seam opens for the asker takes their camera.
-  const seatPicture = document.querySelector<HTMLElement>(
-    "[data-mic-seat-picture]",
-  );
+  const seatPicture =
+    root.querySelector<HTMLElement>("[data-mic-seat-picture]") ?? null;
   const mediaTracks = createMediaTracks(
     videos,
     (node, track, identity) => {
@@ -758,8 +757,11 @@ if (root) {
       }
     });
   // Decision 0019, founder decision 4: the asker's own camera and voice.
-  const micArena = root.closest<HTMLElement>("[data-arena][data-mic]");
-  if (seatPicture && micArena) startAskerMedia(micArena, id);
+  // Only a Noir page with the mic on has the seat.
+  if (seatPicture) {
+    const micArena = root.closest<HTMLElement>("[data-arena][data-mic]");
+    if (micArena) startAskerMedia(micArena, id);
+  }
   let publicRevision = "0";
   // Room signals wait for the first status read, and stop after the status
   // endpoint refuses this page (401/403/404) until a later read succeeds.
