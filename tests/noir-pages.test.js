@@ -65,13 +65,29 @@ const links = noirStylesheets("/")
 const body = (html) => /<body[\s\S]*<\/body>/.exec(html)[0];
 const main = (html) => /<main id="main"[\s\S]*<\/main>/.exec(html)[0];
 const footer = (html) => /<footer[\s\S]*<\/footer>/.exec(html)[0];
-// What a reader sees or hears: the markup without its tags.
-const words = (html) =>
-  html
-    .replace(/<script[\s\S]*?<\/script>/g, "")
-    .replace(/<[^>]+>/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
+// What a reader sees or hears: the text outside tags and script elements.
+// A scan rather than a pattern, so a test helper is never mistaken for an
+// HTML filter.
+const words = (html) => {
+  const lower = html.toLowerCase();
+  let text = "";
+  let index = 0;
+  while (index < html.length) {
+    const open = html.indexOf("<", index);
+    if (open === -1) {
+      text += html.slice(index);
+      break;
+    }
+    text += `${html.slice(index, open)} `;
+    const script = lower.startsWith("<script", open);
+    const close = script
+      ? lower.indexOf("</script>", open)
+      : html.indexOf(">", open);
+    if (close === -1) break;
+    index = close + (script ? "</script>".length : 1);
+  }
+  return text.replace(/\s+/g, " ").trim();
+};
 const hrefs = (html) =>
   [...html.matchAll(/<a\s[^>]*href="([^"]*)"/g)].map(([, href]) => href);
 // Every id and data attribute, with its value, in page order.
