@@ -8,12 +8,14 @@
 import { api, apiErrorStatus } from "./lib/api.js";
 import type { QueueState, Side } from "./matchmaking-logic.js";
 import {
+  argueLabel,
   newQuestionError,
   rowWaitingText,
   sideButtonView,
   similarQuery,
   slugFromTitle,
   waitingRows,
+  waitingCardView,
   waitingText,
   type NewQuestion,
   type WaitingTopic,
@@ -25,6 +27,10 @@ const section = document.querySelector<HTMLElement>("[data-waiting-section]");
 const list = document.querySelector<HTMLOListElement>("[data-waiting-list]");
 let state: QueueState | null = null;
 let timer: number | undefined;
+// The Noir identity (Decision 0019) words each side key "Argue Yes" and shows
+// a waiting card while your ticket waits; the server draws the same words.
+const noir = document.documentElement.hasAttribute("data-noir");
+const shownLabel = (label: string) => (noir ? argueLabel(label) : label);
 
 const isSide = (value: string | undefined): value is Side =>
   value === "A" || value === "B";
@@ -36,7 +42,7 @@ function sideButton(slug: string, side: Side, label: string) {
   button.dataset.queueRequest = slug;
   button.dataset.requestSide = side;
   button.dataset.sideLabel = label;
-  button.textContent = label;
+  button.textContent = shownLabel(label);
   return button;
 }
 
@@ -51,7 +57,7 @@ function renderButtons() {
       state,
       button.dataset.queueRequest ?? "",
       side,
-      button.dataset.sideLabel ?? "",
+      shownLabel(button.dataset.sideLabel ?? ""),
     );
     if (button.textContent !== view.text) button.textContent = view.text;
     button.setAttribute("aria-pressed", String(view.pressed));
@@ -144,7 +150,129 @@ document.addEventListener("click", (event) => {
 window.addEventListener("yap:matchmaking", (event) => {
   state = event.detail;
   renderButtons();
+  renderWaitCard();
 });
+
+// ---- The Noir waiting card ----------------------------------------------------
+// Open brings the overlay back and Leave leaves the queue, as the header
+// pill's link and Leave do (frontend/matchmaking.ts answers both events).
+const waitCard = noir ? createWaitCard() : null;
+let waitingFor: { slug: string; side: Side } | null = null;
+
+function createWaitCard() {
+  const page = document.querySelector<HTMLElement>(".queue-page");
+  if (!page) return null;
+  const card = document.createElement("div");
+  card.className = "queue-wait";
+  card.hidden = true;
+  const copy = document.createElement("div");
+  copy.className = "queue-wait-copy";
+  const title = document.createElement("p");
+  title.className = "queue-wait-title";
+  const meta = document.createElement("p");
+  meta.className = "queue-wait-meta";
+  copy.append(title, meta);
+  const keys = document.createElement("div");
+  keys.className = "queue-wait-keys";
+  const open = document.createElement("button");
+  open.type = "button";
+  open.className = "btn btn-primary btn-sm";
+  open.textContent = "Open";
+  open.addEventListener("click", () =>
+    window.dispatchEvent(new Event("yap:queue-open")),
+  );
+  const leave = document.createElement("button");
+  leave.type = "button";
+  leave.className = "btn btn-outline btn-sm";
+  leave.textContent = "Leave";
+  leave.addEventListener("click", () =>
+    window.dispatchEvent(new Event("yap:queue-leave")),
+  );
+  keys.append(open, leave);
+  const emblem = createWaitEmblem();
+  // The row holds the layout so the card itself only ever shows or hides.
+  const row = document.createElement("div");
+  row.className = "queue-wait-row";
+  row.append(emblem.stage, copy, keys);
+  card.append(row);
+  page.prepend(card);
+  return { page, card, title, meta, emblem };
+}
+
+// The card's emblem is the landing's living emblem (frontend/pixel-emblem.ts),
+// started the first time the card shows and resting while it is hidden; it
+// rests with reduced motion, and the still image stays if it cannot load.
+function createWaitEmblem() {
+  const stage = document.createElement("div");
+  stage.className = "living-emblem queue-wait-emblem";
+  stage.setAttribute("aria-hidden", "true");
+  const canvas = (name: string) => {
+    const element = document.createElement("canvas");
+    element.className = name;
+    return element;
+  };
+  const aura = canvas("aura");
+  const bloom = canvas("bloom");
+  const cores = canvas("cores");
+  const logo = document.createElement("img");
+  logo.src = "/assets/landing/yaparena-emblem.png";
+  logo.width = 2048;
+  logo.height = 1715;
+  logo.alt = "";
+  stage.append(aura, logo, bloom, cores);
+  let living: { setActive(value: boolean): void } | null = null;
+  let starting = false;
+  let shown = false;
+  return {
+    stage,
+    show(value: boolean) {
+      shown = value;
+      if (living) return living.setActive(value);
+      if (!value || starting) return;
+      starting = true;
+      void import("./pixel-emblem.js")
+        .then(({ createLivingEmblem }) => {
+          living = createLivingEmblem(stage, { logo, cores, bloom, aura });
+          living.setActive(shown);
+        })
+        .catch(() => {});
+    },
+  };
+}
+
+function sideKey(slug: string, side: Side) {
+  return document.querySelector<HTMLButtonElement>(
+    `[data-queue-request="${CSS.escape(slug)}"][data-request-side="${side}"]`,
+  );
+}
+
+function renderWaitCard() {
+  if (!waitCard) return;
+  const ticket = state?.ticket;
+  const other = ticket
+    ? sideKey(ticket.topicSlug, ticket.side === "A" ? "B" : "A")
+    : null;
+  const view = waitingCardView(state, other?.dataset.sideLabel ?? null);
+  if (!view) {
+    // Focus left on a card that goes away moves to the side key it stood for.
+    const hadFocus = waitCard.card.contains(document.activeElement);
+    waitCard.card.hidden = true;
+    delete waitCard.page.dataset.waiting;
+    waitCard.emblem.show(false);
+    if (hadFocus && waitingFor)
+      sideKey(waitingFor.slug, waitingFor.side)?.focus();
+    waitingFor = null;
+    return;
+  }
+  if (ticket) waitingFor = { slug: ticket.topicSlug, side: ticket.side };
+  if (waitCard.title.textContent !== view.title)
+    waitCard.title.textContent = view.title;
+  if (waitCard.meta.textContent !== view.meta)
+    waitCard.meta.textContent = view.meta;
+  waitCard.card.hidden = false;
+  waitCard.page.dataset.waiting = "";
+  waitCard.emblem.show(true);
+}
 window.addEventListener("yap:queue-note", (event) => {
   if (note) note.textContent = event.detail;
 });

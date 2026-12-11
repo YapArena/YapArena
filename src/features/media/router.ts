@@ -65,6 +65,7 @@ export function createMediaRouter({
   accountRevocation,
   environment = "development",
   dispatchTranscriber,
+  askerCut = false,
 }: {
   media: ReturnType<typeof createMediaRepository>;
   provider: ReturnType<typeof createMediaProvider>;
@@ -77,6 +78,8 @@ export function createMediaRouter({
   // Decision 0012: never throws and is not awaited, so it cannot delay or
   // fail a start.
   dispatchTranscriber?: (debateId: string) => Promise<unknown>;
+  // Decision 0019: the operator's cut, with NOIR_UI_ENABLED and the mic on.
+  askerCut?: boolean;
 }) {
   const router = Router();
   const participant = createRequireRole(identity, ["participant"]);
@@ -437,6 +440,41 @@ export function createMediaRouter({
       }
     },
   );
+  // Decision 0019, founder decision 4: the operator cuts the camera and voice
+  // of the viewer who holds the live mic; the permission loop removes them
+  // from the room. Only a debate recorded with the seam has an asker camera.
+  if (askerCut)
+    router.post(
+      "/events/:id/cut-asker",
+      requireAuth,
+      operator,
+      async (request, response) => {
+        const id = idOf(request);
+        if (!id) return response.status(404).json({ error: "event not found" });
+        const reason =
+          typeof request.body?.reason === "string"
+            ? request.body.reason.trim()
+            : "";
+        if (reason.length < 5 || reason.length > 500)
+          return response
+            .status(400)
+            .json({ error: "reason must be 5–500 characters" });
+        try {
+          const cut = await media.cutAsker(id, request.user!.id, reason);
+          try {
+            await provider.setTurn(id, null);
+          } catch (permissionError) {
+            request.log.error(
+              { permissionError, id },
+              "failed to remove the asker after a cut",
+            );
+          }
+          return response.json(cut);
+        } catch (error) {
+          return problem(response, error);
+        }
+      },
+    );
   router.post(
     "/events/:id/replay",
     requireAuth,
@@ -541,6 +579,17 @@ export function createMediaWebhookRouter({
             state?.state === "running" ? state.activeSide : null,
           );
         }
+      }
+      // Decision 0019: an asker who joins gets the permissions the durable
+      // state allows now, or leaves the room if it names someone else. An
+      // asker leaving changes nothing: the debate goes on without them.
+      if (
+        event.event === "participant_joined" &&
+        event.room?.name &&
+        event.participant?.identity.startsWith("asker-")
+      ) {
+        const id = event.room.name.replace(/^debate-/, "");
+        if (uuid.test(id)) await provider.setTurn(id, null);
       }
       if (
         event.event === "participant_left" &&

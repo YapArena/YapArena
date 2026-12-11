@@ -16,6 +16,9 @@ import {
   welcomeTitle,
 } from "./first-run-copy.js";
 import { guideList } from "./first-run-view.js";
+import { formatCoins } from "./lib/coin-format.js";
+import { claimWelcome, readCoins, spendable } from "./lib/coins.js";
+import { TOPIC_CATEGORIES } from "../src/features/discovery/topic-categories.ts";
 
 const handlePattern = /^[a-z0-9][a-z0-9-]{2,39}$/;
 const handleHelp = "Lowercase letters, numbers and hyphens.";
@@ -71,9 +74,42 @@ const doneStep = (guide: boolean) =>
     <button class="ps-primary" type="button" data-ps-finish>Start exploring</button>
   </section>`;
 
-const template = (guide: boolean) => `<form class="ps-form" novalidate>
+// The Noir identity (Decision 0019): the prototype's onboarding after
+// sign-in, in the founder's order (2026-12-11): the profile on one screen with
+// the age and terms tick, then topic picks that follow the topics in the
+// picked categories, then the stash. The prototype's first call is left out.
+const PICKS_NEEDED = 3;
+const pickable = TOPIC_CATEGORIES.filter(([id]) => id !== "other");
+const termsLabel = `<label class="ps-terms"><input type="checkbox" name="acceptTerms" data-ps-terms required><span>I'm 18 or older and I accept the <a href="/terms" target="_blank" rel="noopener">Terms of Use</a> and the <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a>.</span></label>`;
+const noirSteps = `<section class="ps-step ps-picks" data-step="picks" hidden>
+    <h2 class="ps-title" tabindex="-1">What do you argue about?</h2>
+    <p class="ps-lead">Pick three or more. It only tunes what you see first.</p>
+    <div class="ps-chips" role="group" aria-label="Topics">${pickable.map(([id, name]) => `<button type="button" class="ps-chip" data-ps-pick="${id}" aria-pressed="false">${name}</button>`).join("")}</div>
+    <p class="ps-picked" data-ps-picked aria-live="polite"></p>
+    <button class="ps-primary" type="button" data-ps-picks-continue>Continue</button>
+    <button class="ps-look" type="button" data-ps-picks-skip>Skip</button>
+  </section>
+  <section class="ps-step ps-in" data-step="in" hidden>
+    <h2 class="ps-title" tabindex="-1">You're in.</h2>
+    <div class="ps-stash-block" data-ps-stash hidden>
+      <p class="ps-lead">Here is your stash to start with.</p>
+      <p class="ps-stash"><span class="ps-stash-mark" aria-hidden="true"></span><strong data-ps-balance></strong><span class="ps-stash-note">Yap Coins · play money · no cash value</span></p>
+    </div>
+    <button class="ps-primary" type="button" data-ps-finish>Start exploring</button>
+  </section>`;
+
+/** "2 picked · 1 to go", then "3 picked". */
+export function pickedText(count: number) {
+  const left = PICKS_NEEDED - count;
+  return left > 0 ? `${count} picked · ${left} to go` : `${count} picked`;
+}
+
+const template = (
+  guide: boolean,
+  noir: boolean,
+) => `<form class="ps-form" novalidate>
   <div class="ps-brand"><img class="ps-logo" src="${logo()}" width="575" height="151" alt="YAP Arena"></div>
-  <div class="ps-progress" role="progressbar" aria-label="Profile setup" aria-valuemin="1" aria-valuemax="2" aria-valuenow="1" aria-valuetext="Step 1 of 2" data-progress="1"><span></span><span></span></div>
+  <div class="ps-progress" role="progressbar" aria-label="Profile setup" aria-valuemin="1" aria-valuemax="${noir ? 3 : 2}" aria-valuenow="1" aria-valuetext="Step 1 of ${noir ? 3 : 2}" data-progress="1"><span></span><span></span>${noir ? "<span></span>" : ""}</div>
   <section class="ps-step" data-step="details">
     <h2 class="ps-title" tabindex="-1">Create your profile</h2>
     <div class="ps-preview" aria-hidden="true">
@@ -94,17 +130,62 @@ const template = (guide: boolean) => `<form class="ps-form" novalidate>
       <p class="ps-status">You can change it anytime in Settings.</p>
       <p class="ps-error" id="ps-avatar-error" role="alert" hidden></p>
     </div>
-    <button class="ps-primary" type="submit" data-ps-continue>Continue</button>
+    ${
+      noir
+        ? `${termsLabel}
+    <p class="ps-form-error" role="alert" data-ps-form-error hidden></p>
+    <button class="ps-primary" type="submit" data-ps-claim>Claim my handle</button>
+  </section>
+  ${noirSteps}`
+        : `<button class="ps-primary" type="submit" data-ps-continue>Continue</button>
   </section>
   <section class="ps-step" data-step="confirm" hidden>
     <h2 class="ps-title" tabindex="-1">Confirm your handle</h2>
     <div class="ps-claim"><span class="ps-avatar ps-avatar-large" data-ps-confirm-avatar></span><strong data-ps-confirm-name></strong><span data-ps-confirm-handle></span></div>
-    <label class="ps-terms"><input type="checkbox" name="acceptTerms" data-ps-terms required><span>I'm 18 or older and I accept the <a href="/terms" target="_blank" rel="noopener">Terms of Use</a> and the <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a>.</span></label>
+    ${termsLabel}
     <p class="ps-form-error" role="alert" data-ps-form-error hidden></p>
     <div class="ps-actions"><button class="ps-secondary" type="button" data-ps-back>Edit</button><button class="ps-primary" type="submit" data-ps-claim>Claim my handle</button></div>
   </section>
-  ${doneStep(guide)}
+  ${doneStep(guide)}`
+    }
 </form>`;
+
+// Noir: the kit's keys and chips, and the header's lockup in place of the
+// logo image.
+function noirParts(dialog: HTMLElement) {
+  for (const key of dialog.querySelectorAll(".ps-primary"))
+    key.className = "btn btn-primary ps-key";
+  for (const key of dialog.querySelectorAll(".ps-secondary"))
+    key.className = "btn btn-outline ps-key";
+  for (const chip of dialog.querySelectorAll(".ps-chip"))
+    chip.classList.add("chip");
+  // Skip sits in the top bar, as the prototype's does.
+  const skip = dialog.querySelector("[data-ps-picks-skip]");
+  if (skip) skip.className = "btn btn-outline btn-sm ps-skip";
+  const lockup = document.querySelector(".site-header .site-logo");
+  const brand = dialog.querySelector<HTMLElement>(".ps-brand");
+  if (lockup && brand) {
+    brand.replaceChildren(
+      ...[...lockup.children].map((part) => part.cloneNode(true)),
+    );
+    brand.setAttribute("role", "img");
+    brand.setAttribute("aria-label", "YAP Arena");
+  }
+}
+
+// Noir: "Welcome, <first name>" once the onboarding closes, as the
+// prototype's toast; announced politely and gone after a few seconds.
+function welcomeToast(displayName: string) {
+  const toast = document.createElement("p");
+  toast.className = "ps-toast";
+  toast.setAttribute("role", "status");
+  document.body.append(toast);
+  // Filled after insertion so screen readers announce it.
+  requestAnimationFrame(() => {
+    toast.textContent = `Welcome, ${displayName.split(/\s+/)[0]}`;
+  });
+  window.setTimeout(() => toast.remove(), 3200);
+}
 
 let open: Promise<Profile | null> | undefined;
 
@@ -124,8 +205,13 @@ function show() {
   const dialog = document.createElement("dialog");
   dialog.className = "profile-setup";
   dialog.setAttribute("aria-label", "Create your profile");
-  const guide = document.documentElement.hasAttribute("data-first-run-welcome");
-  dialog.innerHTML = template(guide);
+  const noir = document.documentElement.hasAttribute("data-noir");
+  // Under Noir the onboarding replaces the first-run guide's last screen.
+  const guide =
+    !noir && document.documentElement.hasAttribute("data-first-run-welcome");
+  if (noir) dialog.classList.add("ps-noir");
+  dialog.innerHTML = template(guide, noir);
+  if (noir) noirParts(dialog);
   dialog
     .querySelector("[data-ps-how]")
     ?.replaceWith(guideList(WELCOME_LINES, "ps-how"));
@@ -138,7 +224,8 @@ function show() {
   const handleBox = q<HTMLElement>(".ps-handle");
   const handleStatus = q<HTMLElement>("#ps-handle-status");
   const progress = q<HTMLElement>(".ps-progress");
-  const continueButton = q<HTMLButtonElement>("[data-ps-continue]");
+  const continueButton =
+    dialog.querySelector<HTMLButtonElement>("[data-ps-continue]");
   const claimButton = q<HTMLButtonElement>("[data-ps-claim]");
   const terms = q<HTMLInputElement>("[data-ps-terms]");
   const formError = q<HTMLElement>("[data-ps-form-error]");
@@ -149,7 +236,7 @@ function show() {
   let avatarId: AvatarId = randomAvatarId();
   const picker = createAvatarPicker({
     name: "avatarId",
-    legend: "Avatar",
+    legend: noir ? "Pick your Yapper" : "Avatar",
     selected: avatarId,
     onChange: (id) => {
       avatarId = id;
@@ -178,17 +265,20 @@ function show() {
   let check: AbortController | undefined;
   let created: Profile | null = null;
 
-  function goTo(next: "details" | "confirm" | "done") {
+  function goTo(next: "details" | "confirm" | "done" | "picks" | "in") {
     step = next;
     for (const section of steps) section.hidden = section.dataset.step !== next;
     // The bar shows progress without words; the value is announced.
-    const position = next === "details" ? 1 : 2;
+    const total = noir ? 3 : 2;
+    const position =
+      next === "details" ? 1 : next === "in" ? 3 : next === "done" ? 2 : 2;
     progress.dataset.progress = next === "done" ? "done" : String(position);
     progress.setAttribute("aria-valuenow", String(position));
     progress.setAttribute(
       "aria-valuetext",
-      next === "done" ? "Done" : `Step ${position} of 2`,
+      next === "done" ? "Done" : `Step ${position} of ${total}`,
     );
+    if (next === "in") void showStash();
     const active = steps.find((section) => section.dataset.step === next)!;
     if (next === "done") welcome();
     if (next === "details") name.focus();
@@ -234,13 +324,14 @@ function show() {
     q<HTMLElement>("[data-ps-name-count]").textContent =
       `${name.value.length}/80`;
     q<HTMLElement>("[data-ps-handle-count]").textContent = `${value.length}/40`;
-    continueButton.disabled = Boolean(
+    const detailsMissing = Boolean(
       !displayName ||
       handleProblem(value) ||
       (available.handle === value && available.value === false),
     );
+    if (continueButton) continueButton.disabled = detailsMissing;
     // The server refuses a profile without the age and terms confirmation.
-    claimButton.disabled = !terms.checked;
+    claimButton.disabled = !terms.checked || (noir && detailsMissing);
   }
 
   async function checkHandle(value: string) {
@@ -372,6 +463,10 @@ function show() {
       } = await response.json().catch(() => ({}));
       if (response.status === 201 && body.profile) {
         created = body.profile;
+        if (noir) {
+          goTo("picks");
+          return;
+        }
         q<HTMLElement>("[data-ps-done-title]").textContent = guide
           ? welcomeTitle(created.displayName)
           : `Welcome to the arena, ${created.displayName.split(/\s+/)[0]}`;
@@ -424,8 +519,8 @@ function show() {
         "We couldn't reach YAP Arena. Check your connection and try again.";
       formError.hidden = false;
     } finally {
-      claimButton.disabled = !terms.checked;
       claimButton.textContent = "Claim my handle";
+      render();
     }
   }
 
@@ -441,7 +536,14 @@ function show() {
 
   form.addEventListener("submit", (event) => {
     event.preventDefault();
-    if (step === "details") {
+    if (step === "details" && noir) {
+      if (!detailsReady()) return;
+      if (!terms.checked) {
+        terms.focus();
+        return;
+      }
+      void claim();
+    } else if (step === "details") {
       if (!detailsReady()) return;
       q<HTMLElement>("[data-ps-confirm-avatar]").replaceChildren(
         avatarImage(avatarId),
@@ -460,9 +562,80 @@ function show() {
       void claim();
     }
   });
-  q<HTMLButtonElement>("[data-ps-back]").addEventListener("click", () =>
-    goTo("details"),
+  dialog
+    .querySelector<HTMLButtonElement>("[data-ps-back]")
+    ?.addEventListener("click", () => goTo("details"));
+
+  // Noir: topic picks. Continue follows the topics in each picked category
+  // through the app's follow feature; a follow that fails is left for later.
+  const picks = new Set<string>();
+  const pickedLine = dialog.querySelector<HTMLElement>("[data-ps-picked]");
+  const picksContinue = dialog.querySelector<HTMLButtonElement>(
+    "[data-ps-picks-continue]",
   );
+  function renderPicks() {
+    if (pickedLine) pickedLine.textContent = pickedText(picks.size);
+    if (picksContinue) picksContinue.disabled = picks.size < PICKS_NEEDED;
+  }
+  for (const chip of dialog.querySelectorAll<HTMLButtonElement>(
+    "[data-ps-pick]",
+  ))
+    chip.addEventListener("click", () => {
+      const id = chip.dataset.psPick!;
+      if (picks.has(id)) picks.delete(id);
+      else picks.add(id);
+      chip.setAttribute("aria-pressed", String(picks.has(id)));
+      renderPicks();
+    });
+  picksContinue?.addEventListener("click", () => void followPicks());
+  dialog
+    .querySelector<HTMLButtonElement>("[data-ps-picks-skip]")
+    ?.addEventListener("click", () => goTo("in"));
+  async function followPicks() {
+    if (!picksContinue || picks.size < PICKS_NEEDED) return;
+    picksContinue.disabled = true;
+    picksContinue.textContent = "Following…";
+    const slugs: string[] = [];
+    for (const category of picks) {
+      const response = await apiFetch(
+        `/api/public/topics?category=${encodeURIComponent(category)}&limit=12`,
+        { cache: "no-store", timeout: 10000 },
+      ).catch(() => null);
+      if (!response?.ok) continue;
+      const body: { items?: { slug: string }[] } = await response
+        .json()
+        .catch(() => ({}));
+      for (const topic of body.items ?? []) slugs.push(topic.slug);
+    }
+    for (const slug of new Set(slugs)) {
+      if (finished) return;
+      await apiFetch(`/api/me/follows/topics/${encodeURIComponent(slug)}`, {
+        method: "PUT",
+        timeout: 10000,
+      }).catch(() => null);
+    }
+    picksContinue.textContent = "Continue";
+    renderPicks();
+    goTo("in");
+  }
+  renderPicks();
+
+  // Noir: the stash, from the account's own balance; it stays hidden where
+  // the site runs without Yap Coins.
+  async function showStash() {
+    const block = dialog.querySelector<HTMLElement>("[data-ps-stash]");
+    const balance = dialog.querySelector<HTMLElement>("[data-ps-balance]");
+    if (!block || !balance) return;
+    try {
+      const read = await readCoins();
+      if (read.state !== "ready") return;
+      const summary = await claimWelcome(read.summary);
+      balance.textContent = formatCoins(spendable(summary.balances));
+      block.hidden = false;
+    } catch {
+      // The header shows the balance when it can; the step stays useful.
+    }
+  }
   terms.addEventListener("change", () => {
     formError.hidden = true;
     render();
@@ -493,6 +666,7 @@ function show() {
   function finish(profile: Profile | null) {
     if (finished) return;
     finished = true;
+    if (noir && profile) welcomeToast(profile.displayName);
     clearTimeout(timer);
     check?.abort();
     window.removeEventListener("yap:account-changed", ended);

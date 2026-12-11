@@ -1,4 +1,8 @@
-import type { RemoteTrack, RemoteTrackPublication } from "livekit-client";
+import type {
+  RemoteParticipant,
+  RemoteTrack,
+  RemoteTrackPublication,
+} from "livekit-client";
 import type { MediaRequest } from "./media-types.js";
 
 /* global document */
@@ -28,11 +32,17 @@ export function createHeroLive({
     node.remove();
     attached.delete(track);
   }
-  function subscribe(publication: RemoteTrackPublication) {
+  function subscribe(
+    publication: RemoteTrackPublication,
+    participant: RemoteParticipant,
+  ) {
     if (stopped) return;
+    // The preview shows the two debaters only, never a viewer who borrows
+    // the mic (Decision 0019).
     const camera =
       publication.kind === Track.Kind.Video &&
-      publication.source === Track.Source.Camera;
+      publication.source === Track.Source.Camera &&
+      !participant.identity.startsWith("asker-");
     publication.setSubscribed(camera);
     if (camera) publication.setVideoQuality(VideoQuality.LOW);
   }
@@ -66,7 +76,7 @@ export function createHeroLive({
       }
       for (const participant of room.remoteParticipants.values())
         for (const publication of participant.trackPublications.values())
-          subscribe(publication);
+          subscribe(publication, participant);
     },
     stop() {
       stopped = true;

@@ -27,6 +27,7 @@ import { renderLanding } from "./landing-web.ts";
 import { renderCookies, renderPrivacy, renderTerms } from "./legal-web.ts";
 import { html as markup } from "../../platform/html.ts";
 import { isTopicCategory } from "./topic-categories.ts";
+import type { TopicCategory } from "./topic-categories.ts";
 import { noirPage } from "./noir.ts";
 
 type Repository = ReturnType<typeof createDiscoveryRepository>;
@@ -163,6 +164,7 @@ export function createDiscoveryRouter({
   firstRunWelcome = false,
   firstRunTips = false,
   noir = false,
+  syntheticDebates = false,
   pushKey,
   endorsementBar = false,
   micEnabled = false,
@@ -192,6 +194,9 @@ export function createDiscoveryRouter({
   firstRunTips?: boolean;
   // The Noir identity's switch (Decision 0019), applied by the page sender.
   noir?: boolean;
+  // Whether the Noir home lists the staging seed's synthetic debates with
+  // their generated figures. The app never sets it on the production service.
+  syntheticDebates?: boolean;
   // Web push for "Notify me" (first-run build plan PR 10): the VAPID public key, when push is on.
   pushKey?: string;
   // Decision 0015: the debate's last-answer bar on the video, with turn windows on.
@@ -352,22 +357,48 @@ export function createDiscoveryRouter({
     response.vary("Cookie");
     const member = await signedIn(request).catch(() => false);
     if (member) return response.redirect(303, "/home");
-    return html(response, renderLanding(origin));
+    return html(response, renderLanding(origin, noir));
   });
   // The home's lists (first-run plan PR 6) from the public debate reads:
   // what is live, scheduled, and finished with a recording. homeList keeps
   // only debates starting within a day and puts replays still taking answers
   // apart from finished ones.
-  async function homeListData() {
+  // Under the Noir identity (Decision 0019) each debate also carries its
+  // topic's category, for the category chips: one more read, which the page
+  // does without if it fails. Off the production service, the Noir home also
+  // lists the staging seed's synthetic debates (scripts/seed-noir-demo.ts),
+  // read alongside and likewise left out if the read fails.
+  async function homeListData(log?: Request["log"]) {
     const read = (status: DebateStatus, limit: number) =>
       discovery.listDebates({ status, limit }).then((list) => list.items);
-    const [live, scheduled, ready, replays, finalized] = await Promise.all([
-      read("live", 12),
-      read("scheduled", 50),
-      read("ready", 12),
-      read("replay", 24),
-      read("finalized", 12),
-    ]);
+    const syntheticRead = async (noirLog: Request["log"]) => {
+      try {
+        return await discovery.listSyntheticDebates();
+      } catch (error) {
+        noirLog.error({ error }, "home synthetic debates failed");
+        return [];
+      }
+    };
+    const [live, scheduled, ready, replays, finalized, synthetic] =
+      await Promise.all([
+        read("live", 12),
+        read("scheduled", 50),
+        read("ready", 12),
+        read("replay", 24),
+        read("finalized", 12),
+        log && syntheticDebates ? syntheticRead(log) : [],
+      ]);
+    let categories: Map<string, TopicCategory> | undefined;
+    if (log)
+      try {
+        categories = await discovery.listTopicCategories(
+          [live, scheduled, ready, replays, finalized, synthetic].flatMap(
+            (list) => list.map((debate) => debate.topic.slug),
+          ),
+        );
+      } catch (error) {
+        log.error({ error }, "home topic categories failed");
+      }
     return homeList(
       {
         live,
@@ -375,7 +406,12 @@ export function createDiscoveryRouter({
         ended: [...replays, ...finalized],
       },
       new Date(),
-      { matchmaking: matchmakingEnabled, avatarUrl: avatarAsset },
+      {
+        matchmaking: matchmakingEnabled,
+        avatarUrl: avatarAsset,
+        ...(categories ? { categories } : {}),
+        ...(synthetic.length ? { synthetic } : {}),
+      },
     );
   }
   router.get("/home", async (request, response) => {
@@ -386,14 +422,19 @@ export function createDiscoveryRouter({
     try {
       return html(
         response,
-        renderHome(origin, await homeListData(), emailFirst),
+        renderHome(
+          origin,
+          await homeListData(noir ? request.log : undefined),
+          emailFirst,
+          noir,
+        ),
       );
     } catch (error) {
       // The page only says discovery is unavailable; the log keeps the cause.
       request.log.error({ error }, "home debate list failed");
       return html(
         response,
-        renderHome(origin, emptyHomeList(new Date(), false), emailFirst),
+        renderHome(origin, emptyHomeList(new Date(), false), emailFirst, noir),
         503,
       );
     }
@@ -463,6 +504,7 @@ export function createDiscoveryRouter({
         }),
         matchmakingEnabled,
         selected.category ?? null,
+        noir,
       ),
     );
   });
@@ -509,6 +551,7 @@ export function createDiscoveryRouter({
             micEnabled,
             duelWindowsEnabled,
             autoWatch,
+            noir && micEnabled,
           ),
         )
       : html(response, renderNotFound(origin), 404);

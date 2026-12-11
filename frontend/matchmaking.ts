@@ -142,9 +142,19 @@ pillLeave.addEventListener(
 pillLabel.addEventListener("click", (event) => {
   if (ticketPhase(state) !== "waiting" || !state?.ticket) return;
   event.preventDefault();
+  reopen();
+});
+function reopen() {
   storeFold(null);
   foldedHere = null;
   render();
+}
+// The Noir Pit's waiting card (Decision 0019) offers the pill's two actions.
+window.addEventListener("yap:queue-open", () => {
+  if (ticketPhase(state) === "waiting" && state?.ticket) reopen();
+});
+window.addEventListener("yap:queue-leave", () => {
+  if (isQueued(state)) void leave();
 });
 
 // ---- Queue overlay ------------------------------------------------------------------------

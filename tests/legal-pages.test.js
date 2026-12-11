@@ -88,6 +88,11 @@ describe("privacy and terms pages", () => {
       "Cloudflare",
     ])
       assert.match(text, new RegExp(`<th scope="row">${provider}`));
+    // Decision 0018: a viewer who borrows the mic is seen and heard.
+    assert.match(
+      text,
+      /also carries the video and voice of a viewer who borrows the mic, and recordings include them\./,
+    );
     assert.match(text, /United States \(Ohio\)/);
     assert.match(text, /outside Québec and Canada/);
     assert.match(

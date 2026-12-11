@@ -1,6 +1,7 @@
 // What the Queue tab shows (frontend/queue-page.ts), as pure functions. The
 // server decides every queue outcome (Decision 0011); these only describe it.
 import { isQueued, type QueueState, type Side } from "./matchmaking-logic.js";
+import { ticketPhase } from "./queue-overlay-logic.js";
 
 /** One topic from GET /api/matchmaking/waiting: counts only, never who. */
 export interface WaitingTopic {
@@ -55,6 +56,27 @@ export function rowWaitingText(topic: WaitingTopic) {
     topic.waiting.sideB ? `${topic.waiting.sideB} for ${topic.sideBLabel}` : "",
   ].filter(Boolean);
   return parts.length ? `Waiting now: ${parts.join(" · ")}` : "";
+}
+
+/** A side key's words under the Noir identity (Decision 0019): "Argue Yes". */
+export const argueLabel = (label: string) => `Argue ${label}`;
+
+/**
+ * The Noir Pit's waiting card (Decision 0019): shown while your ticket waits
+ * for a match, with the other side's words when this page lists the question.
+ */
+export function waitingCardView(
+  state: QueueState | null,
+  otherLabel: string | null,
+) {
+  const ticket = state?.ticket;
+  if (!ticket || ticketPhase(state) !== "waiting") return null;
+  return {
+    title: otherLabel
+      ? `Looking for someone to argue ${otherLabel}`
+      : "Looking for someone on the other side",
+    meta: `${ticket.topicTitle} · you: ${ticket.sideLabel}`,
+  };
 }
 
 /**

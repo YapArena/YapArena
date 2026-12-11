@@ -360,6 +360,26 @@ review of a topic wins, and repeating it records nothing. Reviews can't be chang
 and stored side labels are never swapped. The web process can only read them. Unreviewed topics
 follow the rule that side A answers yes.
 
+### Seed the Noir home's synthetic debates (staging only)
+
+`scripts/seed-noir-demo.ts` writes the made-up debates the Noir home shows with generated figures
+([Decision 0019](decisions/0019-noir-identity.md#home-live-and-explore)). The owner runs it on
+staging from a built checkout, with the staging owner file:
+
+```sh
+npm run build
+node --env-file="$HOME/yaparena-private/owner.env" scripts/seed-noir-demo.ts
+node --env-file="$HOME/yaparena-private/owner.env" scripts/seed-noir-demo.ts --remove
+```
+
+It writes 16 debates, their 16 topics and 6 speakers, all marked demo and named `noir-demo-…`,
+and no coin, ledger, stake or window row. Running it again refreshes their times, so the debates
+starting soon are due within a day again; ids and figures stay the same. `--remove` deletes only
+rows with both marks. It stops without changes if a `noir-demo-` name belongs to a real row. It
+refuses `NODE_ENV=production`, `PRODUCTION_SERVICE=true`, a URL from the production owner folder
+and any login but `yaparena_owner`. No list but the Noir home shows the rows, so with
+`NOIR_UI_ENABLED` off no list shows them. Their rooms have no video or turn windows.
+
 ## Web push for "Notify me"
 
 Web push sends the "Notify me" reminder to the viewer's phone or computer, not only to their

@@ -3,6 +3,7 @@ import {
   AccessToken,
   EgressClient,
   RoomServiceClient,
+  ServerError,
   WebhookReceiver,
 } from "livekit-server-sdk";
 import { EncodedFileOutput, EgressStatus, S3Upload } from "@livekit/protocol";
@@ -18,6 +19,7 @@ import { createReplayAccess, replayPrefix } from "./replay.ts";
 import { createReplayThumbnailStorage } from "./replay-thumbnail.ts";
 import {
   GRID_LAYOUT,
+  SEAM_LAYOUT,
   SIDES_LAYOUT,
   livekitConnectSources,
   type CompositeLayout,
@@ -26,6 +28,32 @@ import type { TurnHint } from "../transcription/protocol.ts";
 
 /** LiveKit room of one debate. */
 export const debateRoom = (id: string) => `debate-${id}`;
+
+/**
+ * Decision 0019, founder decision 4: a viewer who borrows the mic joins the
+ * room as `asker-<mic id>`, never with an account id. The prefix is not
+ * `speaker-`, so the asker leaving never pauses the debate.
+ */
+export const askerIdentity = (micId: string) => `asker-${micId}`;
+/** LiveKit's track sources: 1 is the camera, 2 the microphone. */
+export type PublishSource = 1 | 2;
+/**
+ * The seam as the durable state wants it (operations.ts): the asker who has
+ * it, and what they may publish. `sources` null means no asker may be in the
+ * room (the operator cut them); [] keeps them in it without publishing (the
+ * debate is paused).
+ */
+export interface AskerStage {
+  identity: string;
+  sources: PublishSource[] | null;
+}
+/** The speakers' attribute that tells the recording page the seam is open. */
+export const SEAM_ATTRIBUTE = "seam";
+/** How long an asker's token lets them join: their client asks again later. */
+export const ASKER_TOKEN_SECONDS = 120;
+
+const sameSources = (have: readonly number[], want: readonly number[]) =>
+  have.length === want.length && want.every((source) => have.includes(source));
 
 export interface MediaProviderConfig {
   livekitUrl: string;
@@ -60,7 +88,9 @@ export function createMediaProvider(
   ) => Promise<{ packageKey: string; hasCaptions: boolean } | null>,
   // Decision 0012: write each turn change to room metadata for the
   // transcriber agent, which treats it as a hint.
-  options: { turnMetadata?: boolean } = {},
+  // Decision 0019: with NOIR_UI_ENABLED and MIC_ENABLED on, recordings use
+  // the seam layout, and only their debates give an asker a camera.
+  options: { turnMetadata?: boolean; seamRecording?: boolean } = {},
 ) {
   const controlUrl = new URL(config.livekitUrl);
   const supportsTokenRevocation =
@@ -184,13 +214,83 @@ export function createMediaProvider(
       });
       return token.toJwt();
     },
+    /**
+     * Decision 0019: the token of the viewer who holds the live mic, to
+     * publish their camera and voice into the room for a short while. It
+     * subscribes to nothing (they watch through their viewer connection),
+     * and its sources are what the durable state allows now; the permission
+     * loop changes or removes them as the exchange moves on.
+     */
+    async askerToken(id: string, micId: string, sources: PublishSource[]) {
+      const token = new AccessToken(config.livekitKey, config.livekitSecret, {
+        identity: askerIdentity(micId),
+        ttl: ASKER_TOKEN_SECONDS,
+        metadata: JSON.stringify({ role: "asker" }),
+      });
+      token.addGrant({
+        roomJoin: true,
+        room: roomName(id),
+        canPublish: sources.length > 0,
+        canSubscribe: false,
+        canPublishData: false,
+        canPublishSources: sources,
+      });
+      return token.toJwt();
+    },
     async connectedSpeakers(id: string) {
       const people = await rooms.listParticipants(roomName(id));
       return people.filter((person) => person.identity.startsWith("speaker-"))
         .length;
     },
-    async setTurn(id: string, side: "A" | "B" | null, hint?: TurnHint) {
+    async setTurn(
+      id: string,
+      side: "A" | "B" | null,
+      hint?: TurnHint,
+      // Decision 0019: the seam, or null to close it and remove every asker.
+      stage: AskerStage | null = null,
+    ) {
       const people = await rooms.listParticipants(roomName(id));
+      // Askers first: whoever the durable state does not name leaves the
+      // room, so a revocation never waits for the speakers' updates. An asker
+      // who left since the list is already where they should be.
+      const gone = (error: unknown) => {
+        if (!(error instanceof ServerError && error.status === 404))
+          throw error;
+      };
+      for (const person of people) {
+        if (!person.identity.startsWith("asker-")) continue;
+        const sources =
+          stage?.identity === person.identity ? stage.sources : null;
+        if (sources === null) {
+          await rooms
+            .removeParticipant(roomName(id), person.identity)
+            .catch(gone);
+          continue;
+        }
+        const permission = person.permission;
+        if (
+          permission &&
+          permission.canPublish === sources.length > 0 &&
+          !permission.canSubscribe &&
+          !permission.canPublishData &&
+          sameSources(permission.canPublishSources, sources)
+        )
+          continue;
+        await rooms
+          .updateParticipant(roomName(id), person.identity, {
+            permission: {
+              canPublish: sources.length > 0,
+              canSubscribe: false,
+              canPublishData: false,
+              canPublishSources: sources,
+            },
+          })
+          .catch(gone);
+      }
+      // The recording page opens the seam while the speakers carry the
+      // asker's identity. Without a seam the attribute stays absent, so a
+      // debate without one gets exactly the updates it always did.
+      const seam = stage?.identity ?? "";
       for (const person of people) {
         if (!person.identity.startsWith("speaker-")) continue;
         let speakerSide: string | undefined;
@@ -201,16 +301,14 @@ export function createMediaProvider(
         }
         const sources = side !== null && speakerSide === side ? [1, 2] : [1];
         const permission = person.permission;
-        if (
+        const permitted = Boolean(
           permission?.canPublish &&
           permission.canSubscribe &&
           !permission.canPublishData &&
-          permission.canPublishSources.length === sources.length &&
-          sources.every((source) =>
-            permission.canPublishSources.includes(source),
-          )
-        )
-          continue;
+          sameSources(permission.canPublishSources, sources),
+        );
+        const marked = (person.attributes?.[SEAM_ATTRIBUTE] ?? "") === seam;
+        if (permitted && marked) continue;
         await rooms.updateParticipant(roomName(id), person.identity, {
           permission: {
             canPublish: true,
@@ -218,6 +316,7 @@ export function createMediaProvider(
             canPublishData: false,
             canPublishSources: sources,
           },
+          ...(marked ? {} : { attributes: { [SEAM_ATTRIBUTE]: seam } }),
         });
       }
       // After permissions, and best effort: the hint never fails a turn
@@ -256,9 +355,12 @@ export function createMediaProvider(
       });
       // With a template URL, egress records YapArena's page: side A on the
       // left, side B on the right. The layout is stored with the recording so
-      // replays know where each camera is.
+      // replays know where each camera is. Egress passes it to the page,
+      // which opens the seam for an asker only under the seam layout.
       const layout: CompositeLayout = config.recordingTemplateUrl
-        ? SIDES_LAYOUT
+        ? options.seamRecording
+          ? SEAM_LAYOUT
+          : SIDES_LAYOUT
         : GRID_LAYOUT;
       const result = await egress.startRoomCompositeEgress(
         roomName(id),

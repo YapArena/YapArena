@@ -21,14 +21,15 @@ import {
   type EmblemTile,
 } from "./pixel-emblem.js";
 import {
-  HEADLINES,
   QUOTE_HOLD_MS,
   QUOTE_OUT_MS,
   canQueueAgain,
   cardsView,
   headlineIndex,
+  headlines,
   holeView,
   initials,
+  lambdaParts,
   matchClock,
   matchStatus,
   motionPlan,
@@ -112,6 +113,10 @@ function setAvatar(
 
 export function createQueueOverlay(actions: OverlayActions) {
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
+  // The Noir identity (Decision 0019) writes the real spelling, sets each
+  // capital A of the headline as a V turned upside down, and burns red.
+  const noir = document.documentElement.hasAttribute("data-noir");
+  const heads = headlines(noir);
   // A new set of five landing colours on every visit, as on the landing page.
   const colors = pickHeadlineColors();
   const palette = [
@@ -180,11 +185,18 @@ export function createQueueOverlay(actions: OverlayActions) {
   const headSpoken = hiddenText();
   const track = shown();
   track.className = "qo-track";
-  HEADLINES.forEach(({ lines }, index) => {
+  heads.forEach(({ lines }, index) => {
     const item = element("span", "qo-item");
     lines.forEach((line, at) => {
       if (at) item.append(" ");
-      item.append(element("span", "qo-line", line));
+      const words = element("span", "qo-line", noir ? "" : line);
+      if (noir)
+        words.append(
+          ...lambdaParts(line).map(({ text, la }) =>
+            la ? element("span", "qo-la", "v") : text,
+          ),
+        );
+      item.append(words);
     });
     // The waiting headline's three dots pulse in turn.
     if (index === 0) {
@@ -195,6 +207,7 @@ export function createQueueOverlay(actions: OverlayActions) {
     track.append(item);
   });
   head.append(headSpoken, track);
+  if (noir) void document.fonts.ready.then(measureLambda);
 
   const body = element("div", "qo-body");
   const quote = element("figure", "qo-quote");
@@ -348,11 +361,31 @@ export function createQueueOverlay(actions: OverlayActions) {
       warn:
         getComputedStyle(dialog).getPropertyValue("--warning").trim() ||
         "#ff8a5c",
-      ember: colors.yappers.css,
+      ember: noir
+        ? getComputedStyle(dialog).getPropertyValue("--noir-no").trim() ||
+          "#ff5a5f"
+        : colors.yappers.css,
       spent: "#ffffff",
       rest: "#ffffff",
     };
     return ringPalette;
+  }
+
+  // Where the turned V of a Noir headline pivots: the middle of the letter's
+  // ink, measured from the font, so it lands on the line like the capitals
+  // beside it.
+  function measureLambda() {
+    const style = getComputedStyle(head);
+    const context = document.createElement("canvas").getContext("2d");
+    if (!context) return;
+    context.font = `${style.fontWeight} 200px ${style.fontFamily}`;
+    const box = context.measureText("V");
+    const pivot =
+      ((box.fontBoundingBoxAscent - box.fontBoundingBoxDescent) / 2 -
+        (box.actualBoundingBoxAscent - box.actualBoundingBoxDescent) / 2) /
+      200;
+    if (Number.isFinite(pivot))
+      head.style.setProperty("--qo-la-pivot", pivot.toFixed(4));
   }
 
   // ---- Drawing -------------------------------------------------------------------------------
@@ -367,7 +400,7 @@ export function createQueueOverlay(actions: OverlayActions) {
     track.style.transform = index
       ? `translateY(calc(var(--qo-pitch) * ${-index}))`
       : "";
-    setText(headSpoken, HEADLINES[index]?.spoken ?? "");
+    setText(headSpoken, heads[index]?.spoken ?? "");
   }
   function showRow(which: HTMLElement) {
     for (const entry of [waitRow, matchRow, closedRow])
@@ -383,7 +416,7 @@ export function createQueueOverlay(actions: OverlayActions) {
   function paintTopic(state: QueueState) {
     const ticket = state.ticket;
     if (!ticket) return;
-    const side = topicSide(ticket.sideLabel);
+    const side = topicSide(ticket.sideLabel, noir);
     setText(sideSpoken, side.spoken);
     if (sideWords.data !== side.shown) sideWords.data = side.shown;
     setText(sideLabel, side.side);
@@ -411,7 +444,7 @@ export function createQueueOverlay(actions: OverlayActions) {
       );
       setText(quoteSpoken, entry.text);
       setText(whoSpoken, entry.author);
-      setText(whoShown, quoteAuthor(entry.author));
+      setText(whoShown, quoteAuthor(entry.author, noir));
       who.style.color = palette[quotesShown % palette.length] ?? "";
       const after = `${(words.length * 0.035 + 0.15).toFixed(3)}s`;
       who.style.setProperty("--word-delay", after);
@@ -508,7 +541,7 @@ export function createQueueOverlay(actions: OverlayActions) {
   function paint() {
     if (!view || !phase) return;
     const now = view.now + (Date.now() - paintedAt);
-    const hole = holeView(phase, view.state, now);
+    const hole = holeView(phase, view.state, now, noir);
     setText(holeNumber, hole.number);
     if (holeNumber.getAttribute("aria-label") !== hole.name)
       holeNumber.setAttribute("aria-label", hole.name);

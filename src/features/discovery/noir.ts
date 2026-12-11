@@ -16,10 +16,11 @@ const headlinePreload =
 
 // One stylesheet per part of the site, so a page loads only its own part and
 // each part is built without touching another's file (Decision 0019).
-const areaStylesheets: [pages: RegExp, stylesheet: string][] = [
-  [/^\/debates\/[^/]+$/, "noir-room.css"],
-  [/^\/(home|live|debates|topics(\/[^/]+)?)$/, "noir-home.css"],
-  [/^\/(coins|account|people\/[^/]+)$/, "noir-account.css"],
+// The debate room also takes the seam (founder decision 4) in its own file.
+const areaStylesheets: [pages: RegExp, stylesheets: string[]][] = [
+  [/^\/debates\/[^/]+$/, ["noir-room.css", "noir-seam.css"]],
+  [/^\/(home|live|debates|topics(\/[^/]+)?)$/, ["noir-home.css"]],
+  [/^\/(coins|account|people\/[^/]+)$/, ["noir-account.css"]],
 ];
 
 /**
@@ -29,15 +30,21 @@ const areaStylesheets: [pages: RegExp, stylesheet: string][] = [
  * pages, errors and any page without a canonical path take noir-pages.css.
  */
 export function noirStylesheets(path: string | null): string[] {
-  const area =
-    areaStylesheets.find(([pages]) => path !== null && pages.test(path))?.[1] ??
-    "noir-pages.css";
-  return ["noir.css", "noir-chrome.css", "noir-pit.css", area];
+  const area = areaStylesheets.find(
+    ([pages]) => path !== null && pages.test(path),
+  )?.[1] ?? ["noir-pages.css"];
+  return ["noir.css", "noir-chrome.css", "noir-pit.css", ...area];
 }
+
+// The error pages (web.ts) name a page to go back to as their canonical
+// link, such as /debates for a bad request, but take the error page's styles.
+const errorPage = '<section class="container error-page">';
 
 /** A rendered page as Noir serves it: its head and its chrome. */
 export function noirPage(page: string): string {
-  const links = noirStylesheets(canonicalPath(page))
+  const links = noirStylesheets(
+    page.includes(errorPage) ? null : canonicalPath(page),
+  )
     .map((name) => `<link rel="stylesheet" href="${asset(name)}">`)
     .join("");
   return noirChrome(page)

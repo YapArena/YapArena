@@ -27,6 +27,25 @@ export function sideFromMetadata(metadata: string | undefined) {
   return null;
 }
 
+/**
+ * Decision 0019: whether a participant is the viewer who borrows the mic,
+ * from the metadata `{"role":"asker"}` their token carries.
+ */
+export function askerFromMetadata(metadata: string | undefined) {
+  if (!metadata) return false;
+  try {
+    const value: unknown = JSON.parse(metadata);
+    return Boolean(
+      value &&
+      typeof value === "object" &&
+      "role" in value &&
+      value.role === "asker",
+    );
+  } catch {
+    return false;
+  }
+}
+
 // Side A's video sits left of side B's, whatever order the tracks arrive in;
 // videos without a side follow.
 const sideRank = (side: string | null) =>
@@ -35,6 +54,9 @@ const sideRank = (side: string | null) =>
 export function createMediaTracks(
   container: HTMLElement,
   observe: Observer = () => {},
+  // Decision 0019: the asker's seat between the debaters, which takes their
+  // camera; their sound stays with the others'.
+  seat: HTMLElement | null = null,
 ) {
   const attached = new Map<
     AttachedTrack,
@@ -58,6 +80,8 @@ export function createMediaTracks(
       // The speaker's own camera on their own screen. CSS mirrors it, like a
       // phone's selfie preview; what others see and the recording stay true.
       self = false,
+      // Decision 0019: the viewer who borrows the mic.
+      asker = false,
     ) {
       if (
         (track.kind !== "video" && track.kind !== "audio") ||
@@ -71,6 +95,7 @@ export function createMediaTracks(
       node.dataset.participant = identity;
       if (side) node.dataset.side = side;
       if (self && track.kind === "video") node.dataset.self = "";
+      if (asker) node.dataset.asker = "";
       node.autoplay = true;
       if (track.kind === "video") node.setAttribute("playsinline", "");
       attached.set(track, {
@@ -78,6 +103,10 @@ export function createMediaTracks(
         identity,
         cleanup: observe(node, track, identity),
       });
+      if (asker && seat && track.kind === "video") {
+        seat.append(node);
+        return;
+      }
       const after =
         track.kind === "video"
           ? [...container.children].find(

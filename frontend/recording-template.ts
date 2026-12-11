@@ -4,6 +4,14 @@
 // for the whole recording; a half with no camera is black. Every speaker's
 // sound plays from its own audio element, as on LiveKit's own page.
 //
+// Decision 0019, founder decision 4: under the layout "sides-seam-v1" the
+// halves also make room for a viewer who borrows the mic. While the speakers'
+// `seam` attribute names an asker, side A takes the left 36 percent, the
+// asker the middle 28 and side B the right 36: the asker's camera at its own
+// 8:9 shape, or an orange ring for their voice alone. The seam opens in 0.7 s
+// and closes in 0.6 s (public/recording-template.css). Under "sides-v1" the
+// page is exactly as before.
+//
 // Egress passes `url`, `token` and `layout` in the query string, starts
 // recording on the console message START_RECORDING and stops on
 // END_RECORDING (the contract of LiveKit's @livekit/egress-sdk, reproduced
@@ -18,11 +26,15 @@ import {
   type RemoteTrack,
 } from "livekit-client";
 import {
+  SEAM_LAYOUT,
   SIDES,
   assignSides,
   hasDecodedFrame,
+  seamAsker,
+  seamLook,
   shouldStartRecording,
   templateParams,
+  type Seats,
   type Side,
 } from "./recording-template-model.js";
 
@@ -50,12 +62,47 @@ function cameraOf(participant: RemoteParticipant) {
   return undefined;
 }
 
+/** Whether a participant's voice is subscribed and on. */
+function voiceOf(participant: RemoteParticipant) {
+  for (const publication of participant.audioTrackPublications.values())
+    if (publication.isSubscribed && !publication.isMuted) return true;
+  return false;
+}
+
 interface Slot {
   element: HTMLVideoElement;
   track: RemoteVideoTrack | undefined;
 }
 
-async function record(url: string, token: string) {
+interface Seam extends Slot {
+  main: HTMLElement;
+  box: HTMLElement;
+  voice: HTMLElement;
+}
+
+/** The seat between the halves, added only under the seam layout. */
+function mountSeam(): Seam | undefined {
+  const main = document.querySelector<HTMLElement>("[data-recording]");
+  const sideB = document.querySelector('[data-recording-side="B"]');
+  if (!main || !sideB) return undefined;
+  main.dataset.recording = SEAM_LAYOUT;
+  const box = document.createElement("div");
+  box.className = "recording-seam";
+  box.dataset.recordingSeam = "";
+  const element = document.createElement("video");
+  element.muted = true;
+  element.autoplay = true;
+  element.playsInline = true;
+  element.hidden = true;
+  const voice = document.createElement("div");
+  voice.className = "recording-voice";
+  voice.hidden = true;
+  box.append(element, voice);
+  main.insertBefore(box, sideB);
+  return { main, box, element, voice, track: undefined };
+}
+
+async function record(url: string, token: string, layout: string) {
   const slots = new Map<Side, Slot>();
   for (const side of SIDES) {
     const element = document.querySelector<HTMLVideoElement>(
@@ -67,6 +114,7 @@ async function record(url: string, token: string) {
     "[data-recording-audio]",
   );
   const sounds = new Map<RemoteTrack, HTMLMediaElement>();
+  const seam = layout === SEAM_LAYOUT ? mountSeam() : undefined;
   // The recorder takes every camera at full quality; nothing it shows is
   // small enough for adaptive streams to save anything.
   const room = new Room({ adaptiveStream: false, dynacast: false });
@@ -93,6 +141,29 @@ async function record(url: string, token: string) {
       }
       slot.element.hidden = !track;
     }
+    if (seam) renderSeam(seam, seats);
+  }
+
+  function renderSeam(seam: Seam, seats: Seats) {
+    const named = seamAsker(
+      seats,
+      (identity) => room.remoteParticipants.get(identity)?.attributes,
+    );
+    const asker = named ? room.remoteParticipants.get(named) : undefined;
+    const track = asker ? cameraOf(asker) : undefined;
+    if (seam.track !== track) {
+      seam.track?.detach(seam.element);
+      track?.attach(seam.element);
+      seam.track = track;
+    }
+    seam.element.hidden = !track;
+    const look = seamLook(
+      asker ? { camera: Boolean(track), voice: voiceOf(asker) } : null,
+    );
+    seam.voice.hidden = look !== "voice";
+    seam.box.toggleAttribute("data-speaking", Boolean(asker?.isSpeaking));
+    if (named) seam.main.dataset.seam = "open";
+    else delete seam.main.dataset.seam;
   }
 
   function hear(track: RemoteTrack) {
@@ -124,6 +195,10 @@ async function record(url: string, token: string) {
     .on(RoomEvent.ParticipantConnected, render)
     .on(RoomEvent.ParticipantDisconnected, render)
     .on(RoomEvent.ParticipantMetadataChanged, render)
+    .on(RoomEvent.ParticipantAttributesChanged, render)
+    .on(RoomEvent.ActiveSpeakersChanged, () => {
+      if (seam) render();
+    })
     .on(RoomEvent.Reconnected, render)
     .on(RoomEvent.Disconnected, () => console.log(END_RECORDING));
 
@@ -180,4 +255,4 @@ function startWhenReady(room: Room) {
 
 const params = templateParams(location.search);
 if ("error" in params) fail(params.error);
-else void record(params.url, params.token);
+else void record(params.url, params.token, params.layout);

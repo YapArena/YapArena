@@ -455,6 +455,46 @@ export function createMediaRepository(
         return result.rows[0];
       });
     },
+    /**
+     * Decision 0019, founder decision 4: an operator turns off the camera and
+     * voice of the viewer who holds the live mic, for the rest of that mic.
+     * The cut is the event_history row, read by the permission loop
+     * (operations.ts) and the asker's token (mic/asker-media.ts) from the
+     * mic's start on; typing stays open to the asker.
+     */
+    async cutAsker(debateId: string, actorId: string, reason: string) {
+      return withTransaction(db, async (client) => {
+        const seam = (
+          await client.query<{ micId: string }>(
+            `SELECT mt.mic_id AS "micId" FROM debate_media m
+            JOIN debates d ON d.id=m.debate_id
+            JOIN mic_turns mt ON mt.debate_id=m.debate_id AND mt.turn_number=m.turn_number
+              AND mt.kind<>'resume'
+            JOIN mic_mics mm ON mm.id=mt.mic_id AND mm.state='live'
+            WHERE m.debate_id=$1 AND m.state IN ('running','paused') AND d.status='live'
+              AND m.composite_layout='sides-seam-v1'
+            FOR UPDATE OF m`,
+            [debateId],
+          )
+        ).rows[0];
+        if (!seam)
+          throw new MediaConflictError("no asker holds the mic in this debate");
+        // clock_timestamp(): later than the mic's start even when this
+        // transaction began before that start committed.
+        await client.query(
+          `INSERT INTO event_history (debate_id, actor_user_id, action, from_status, to_status, reason, occurred_at)
+          VALUES ($1, $2, 'mic_asker_cut', 'live', 'live', $3, clock_timestamp())`,
+          [debateId, actorId, reason],
+        );
+        // The revision tells every page to read the debate again.
+        await client.query(
+          `UPDATE debate_media SET revision=revision+1, updated_at=CURRENT_TIMESTAMP
+          WHERE debate_id=$1`,
+          [debateId],
+        );
+        return { micId: seam.micId };
+      });
+    },
     async tick() {
       const due = await db.query<{
         debateId: string;

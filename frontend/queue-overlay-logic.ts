@@ -31,17 +31,40 @@ export type OverlayPhase = "waiting" | "match" | "entering" | "closed";
  * (inscribed, set in capitals by CSS) and break onto two lines on phones;
  * `spoken` is what screen readers hear.
  */
-export const HEADLINES = [
+const HEADLINE_WORDS = [
   { spoken: "Finding other humans…", lines: ["finding", "other humans"] },
   { spoken: "Match found", lines: ["match found"] },
   { spoken: "Entering the arena", lines: ["entering", "the arena"] },
   { spoken: "Match missed", lines: ["match missed"] },
   { spoken: "Match declined", lines: ["match declined"] },
   { spoken: "Queue closed", lines: ["queue closed"] },
-].map(({ spoken, lines }) => ({
+];
+export const HEADLINES = HEADLINE_WORDS.map(({ spoken, lines }) => ({
   spoken,
   lines: lines.map((line) => inscribe(line)),
 }));
+
+/**
+ * The Noir identity (Decision 0019) sets no Dydema, so its overlay keeps the
+ * real spelling: `plain` is true there and false everywhere else.
+ */
+const written = (words: string, plain: boolean) =>
+  plain ? words : inscribe(words);
+
+/** The headline track as written: inscribed, or in the real spelling. */
+export const headlines = (plain: boolean) =>
+  plain ? HEADLINE_WORDS : HEADLINES;
+
+/**
+ * A Noir headline line in pieces: its capital A is drawn as a V turned upside
+ * down, so `la` is true for each one and the text between them is kept as is.
+ */
+export function lambdaParts(line: string) {
+  return line
+    .split(/(a)/)
+    .filter((part) => part !== "")
+    .map((part) => ({ text: part, la: part === "a" }));
+}
 
 export function headlineIndex(
   phase: OverlayPhase,
@@ -85,12 +108,13 @@ export function holeView(
   phase: OverlayPhase,
   state: QueueState | null,
   now: number,
+  plain = false,
 ) {
   if (phase === "waiting" && state?.ticket) {
     const elapsed = secondsSince(state.ticket.queuedAt, now);
     return {
       number: clock(elapsed),
-      label: inscribe("in queue"),
+      label: written("in queue", plain),
       name: `${elapsed} second${elapsed === 1 ? "" : "s"} in the queue`,
       warm: false,
     };
@@ -99,7 +123,7 @@ export function holeView(
     const left = secondsUntil(state.offer.deadlineAt, now);
     return {
       number: String(left),
-      label: inscribe("seconds to accept"),
+      label: written("seconds to accept", plain),
       name: `${left} second${left === 1 ? "" : "s"} left to accept`,
       warm: left <= WARNING_SECONDS,
     };
@@ -107,7 +131,7 @@ export function holeView(
   if (phase === "entering")
     return {
       number: "go",
-      label: inscribe("opening the debate"),
+      label: written("opening the debate", plain),
       name: "Opening the debate",
       warm: false,
     };
@@ -177,16 +201,17 @@ export function matchStatus(offer: Offer, entering: boolean) {
 }
 
 /** The side line above the topic: shown in Dydema, and as screen readers hear it. */
-export function topicSide(sideLabel: string) {
+export function topicSide(sideLabel: string, plain = false) {
   return {
-    shown: inscribe("you argue"),
-    side: inscribe(sideLabel.toLowerCase()),
+    shown: written("you argue", plain),
+    side: written(sideLabel.toLowerCase(), plain),
     spoken: `You argue ${sideLabel} on the topic`,
   };
 }
 
 /** A quote's name in Dydema (inscribed), set in capitals by CSS. */
-export const quoteAuthor = (author: string) => inscribe(author.toLowerCase());
+export const quoteAuthor = (author: string, plain = false) =>
+  written(author.toLowerCase(), plain);
 
 /**
  * The next quote: picked with the random source from those not shown yet this

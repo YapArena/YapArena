@@ -28,6 +28,10 @@ import {
   siteNavMarkup,
   siteTabBarMarkup,
 } from "../dist/features/discovery/site-header-web.js";
+import {
+  renderInvalidRequest,
+  renderNotFound,
+} from "../dist/features/discovery/web.js";
 import { createLogger } from "../dist/platform/logger.js";
 
 const publicFile = (name) => new URL(`../public/${name}`, import.meta.url);
@@ -141,7 +145,12 @@ const pages = chrome.map(([path]) => path);
 // Pages whose body a later pull request lays out anew under Noir, one path a
 // line. Their body is no longer today's, so that part's own tests cover it
 // (tests/noir-<part>.test.js); every other page must still undo to today's.
-const relaid = new Set([]);
+const relaid = new Set([
+  // The landing (tests/noir-pages.test.js).
+  "/",
+  // Home's search entry (tests/noir-home.test.js).
+  "/home",
+]);
 
 // Home embeds the time it was rendered, so two renders are compared at one
 // instant.
@@ -249,8 +258,13 @@ describe("the Noir switch", () => {
 
   it("links the shared stylesheets, then the one for the page's part", () => {
     const shared = ["noir.css", "noir-chrome.css", "noir-pit.css"];
+    // The debate room takes the seam's sheet after its own (decision 4).
+    assert.deepEqual(noirStylesheets("/debates/some-debate"), [
+      ...shared,
+      "noir-room.css",
+      "noir-seam.css",
+    ]);
     for (const [path, part] of [
-      ["/debates/some-debate", "noir-room.css"],
       ["/home", "noir-home.css"],
       ["/live", "noir-home.css"],
       ["/debates", "noir-home.css"],
@@ -268,6 +282,15 @@ describe("the Noir switch", () => {
       [null, "noir-pages.css"],
     ])
       assert.deepEqual(noirStylesheets(path), [...shared, part], `${path}`);
+    // The error pages take theirs whatever page they point back to.
+    for (const page of [
+      renderNotFound("https://arena.example"),
+      renderInvalidRequest("https://arena.example"),
+    ]) {
+      const served = noirPage(page.toString());
+      assert.match(served, /noir-pages\.css/);
+      assert.doesNotMatch(served, /noir-home\.css/);
+    }
     // Every stylesheet a page can take exists, and none is left unlinked.
     assert.deepEqual(noirSheets, [
       "noir-account.css",
@@ -276,6 +299,7 @@ describe("the Noir switch", () => {
       "noir-pages.css",
       "noir-pit.css",
       "noir-room.css",
+      "noir-seam.css",
       "noir.css",
     ]);
   });
