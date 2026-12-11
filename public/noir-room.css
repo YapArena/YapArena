@@ -779,7 +779,7 @@ html[data-noir] .arena-page .stake-read input[type="range"] {
     line-height: 1.18;
     text-wrap: balance;
   }
-  html[data-noir] .arena-page .arena-video-topic span {
+  html[data-noir] .arena-page .arena-video-topic > span {
     font-family: var(--noir-mono);
     font-size: 11.5px;
     letter-spacing: 0.08em;
@@ -966,4 +966,977 @@ html[data-noir] .arena-page .arena-timeline :is(h2, h3) {
   font-weight: 400;
   letter-spacing: 0.1em;
   text-transform: uppercase;
+}
+
+/* ---- A computer: the prototype's room (Decision 0019) ----
+   From 960 × 500 the room fills the window under the header: the stage on
+   the left, down to the window's bottom, and the panel on the right. The
+   stage's section lends its parts to the page's grid: the video takes the
+   left column; the status line, the speaker's own keys and the operator's
+   controls head the panel; captions and a replay's timeline sit over the
+   stage, placed by the same grid. frontend/debate-layout.ts moves the live
+   line and the argument now into the question's corner, makes Chat the
+   first tab and puts the answer panel in the Call key's popover. */
+@media (min-width: 960px) and (min-height: 500px) {
+  html[data-noir] .arena-page .arena-workspace {
+    --rail: 372px;
+    position: relative;
+    grid-template-columns: minmax(0, 1fr) var(--rail);
+    grid-template-rows: repeat(5, auto) minmax(0, 1fr);
+    grid-template-areas:
+      "watch banner"
+      "watch status"
+      "watch actions"
+      "watch operator"
+      "watch answer"
+      "watch rail";
+    column-gap: 0;
+    max-width: none;
+    padding: 0;
+  }
+  /* The panel's ground and its line, behind every part of its column. */
+  html[data-noir] .arena-page .arena-workspace::before {
+    content: "";
+    grid-area: 1 / 2 / -1 / 3;
+    border-left: 1px solid var(--noir-line);
+    background: var(--noir-panel);
+  }
+  html[data-noir] .arena-page .arena-workspace .arena-watch {
+    display: contents;
+  }
+  html[data-noir] .arena-page .arena-workspace .arena-video-slot {
+    grid-area: watch;
+    width: auto;
+    height: auto;
+    min-height: 0;
+    margin: 0;
+    border-radius: 0;
+  }
+  html[data-noir]
+    .arena-page
+    .arena-workspace
+    .arena-video-surface:not(.is-expanded) {
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    margin: 0;
+    aspect-ratio: auto;
+    border-radius: 0;
+  }
+  html[data-noir] .arena-page .arena-workspace .arena-video-surface {
+    border-radius: 0;
+  }
+
+  /* Two cameras side by side, each filling its half, split by the seam;
+     the speaker's half takes a 2 px line in its side's colour. A replay's
+     recording puts A on the left half and B on the right, so it fills the
+     stage the same way. */
+  html[data-noir] .arena-page .arena-video-surface .media-videos:not(:empty) {
+    background: #000;
+  }
+  html[data-noir] .arena-page .arena-workspace .arena-frame {
+    border-radius: 0;
+  }
+  html[data-noir]
+    .arena-page
+    .arena-workspace[data-active-side="A"]
+    .arena-frame[data-side="A"],
+  html[data-noir]
+    .arena-page
+    .arena-workspace[data-active-side="B"]
+    .arena-frame[data-side="B"] {
+    box-shadow: inset 0 0 0 2px var(--noir-ring, var(--noir-yes));
+  }
+  html[data-noir] .arena-page .arena-workspace .arena-frame[data-side="B"] {
+    --noir-ring: var(--noir-no);
+  }
+  html[data-noir] .arena-page .arena-video-surface:not(.is-expanded) > video {
+    object-fit: cover;
+  }
+
+  /* ---- The top left: the live line, the question, the argument now ---- */
+  html[data-noir] .arena-page .arena-video-surface::before {
+    height: min(280px, 44%);
+  }
+  html[data-noir] .arena-page .arena-workspace .arena-video-topic {
+    top: 22px;
+    right: 190px;
+    left: 28px;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 10px;
+    max-width: none;
+  }
+  html[data-noir]
+    .arena-page
+    .arena-workspace
+    .arena-video-surface
+    .arena-video-topic
+    > .arena-video-status {
+    position: static;
+    grid-row: 1;
+    grid-column: 1;
+    display: flex;
+    gap: 10px;
+    max-width: none;
+    color: var(--noir-muted);
+  }
+  html[data-noir]
+    .arena-page
+    .arena-video-topic
+    > .arena-video-status
+    .arena-watch-count::before {
+    content: none;
+  }
+  html[data-noir] .arena-page .arena-workspace .arena-video-topic > span {
+    grid-row: 1;
+    grid-column: 2;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--noir-muted);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  html[data-noir]
+    .arena-page
+    .arena-video-topic:has(> .arena-video-status)
+    > span::before {
+    content: "· ";
+  }
+  html[data-noir] .arena-page .arena-workspace .arena-video-topic h1 {
+    grid-column: 1 / -1;
+    font-size: clamp(22px, 2.1vw, 32px);
+  }
+  html[data-noir]
+    .arena-page
+    .arena-workspace
+    .arena-video-topic
+    > .arena-now:not([hidden]) {
+    grid-column: 1 / -1;
+    justify-self: start;
+    display: grid;
+    gap: 3px;
+    max-width: 38rem;
+    margin: 2px 0 0;
+    padding: 7px 12px 8px;
+    border-left: 2px solid var(--noir-text);
+    background: rgb(8 8 9 / 55%);
+    text-shadow: none;
+  }
+  html[data-noir]
+    .arena-page
+    .arena-workspace
+    .arena-video-topic
+    .arena-now-kicker {
+    overflow: hidden;
+    color: var(--noir-muted);
+    font: 400 11px / 16px var(--noir-mono);
+    letter-spacing: 0.1em;
+    text-overflow: ellipsis;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  html[data-noir]
+    .arena-page
+    .arena-workspace[data-active-side="A"]
+    .arena-now:not([data-kind="listening"])
+    .arena-now-kicker {
+    color: var(--noir-yes);
+  }
+  html[data-noir]
+    .arena-page
+    .arena-workspace[data-active-side="B"]
+    .arena-now:not([data-kind="listening"])
+    .arena-now-kicker {
+    color: var(--noir-no);
+  }
+  html[data-noir]
+    .arena-page
+    .arena-workspace
+    .arena-video-topic
+    .arena-now-label {
+    display: -webkit-box;
+    overflow: hidden;
+    color: var(--noir-text);
+    font: 600 16px / 22px var(--noir-body);
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+  html[data-noir]
+    .arena-page
+    .arena-workspace
+    .arena-video-topic
+    .arena-now[data-kind="listening"]
+    .arena-now-label {
+    color: var(--noir-muted);
+    font-weight: 400;
+  }
+
+  /* ---- The top right: square glass keys, always shown ---- */
+  html[data-noir] .arena-page .arena-workspace .arena-video-expand,
+  html[data-noir] .arena-page .arena-workspace .live-captions-toggle {
+    top: 18px;
+    right: 20px;
+    width: 40px;
+    height: 40px;
+    min-height: 40px;
+    padding: 10px;
+    opacity: 1;
+  }
+  html[data-noir] .arena-page .arena-workspace .live-captions:not([hidden]) {
+    display: contents;
+  }
+  /* The captions key: the line's own toggle, drawn as the prototype's CC
+     key; its words stay its name. */
+  html[data-noir] .arena-page .arena-workspace .live-captions-toggle {
+    position: absolute;
+    grid-area: watch;
+    z-index: 7;
+    right: 68px;
+    border: 1px solid rgb(255 255 255 / 32%);
+    border-radius: 10px;
+    background:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f2f2f3' stroke-width='1.8' stroke-linecap='square'%3E%3Crect x='3' y='5' width='18' height='14'/%3E%3Cpath d='M10.5 10a2 2 0 1 0 0 4M16.5 10a2 2 0 1 0 0 4'/%3E%3C/svg%3E")
+        center / 20px no-repeat,
+      rgb(12 12 14 / 56%);
+    color: transparent;
+    font-size: 0;
+    -webkit-backdrop-filter: blur(16px) saturate(1.3);
+    backdrop-filter: blur(16px) saturate(1.3);
+  }
+  html[data-noir]
+    .arena-page
+    .arena-workspace
+    .live-captions-toggle[aria-pressed="false"] {
+    background:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a9a9b1' stroke-width='1.8' stroke-linecap='square'%3E%3Crect x='3' y='5' width='18' height='14'/%3E%3Cpath d='M10.5 10a2 2 0 1 0 0 4M16.5 10a2 2 0 1 0 0 4M4 4l16 16'/%3E%3C/svg%3E")
+        center / 20px no-repeat,
+      rgb(12 12 14 / 56%);
+  }
+  html[data-noir]
+    .arena-page
+    .arena-workspace
+    .live-captions-toggle:focus-visible {
+    outline: 2px solid var(--noir-text);
+    outline-offset: 2px;
+  }
+  /* The words under the speaker's half, above the names and the Call key. */
+  html[data-noir] .arena-page .arena-workspace .live-captions-text {
+    position: absolute;
+    grid-area: watch;
+    z-index: 6;
+    bottom: 124px;
+    left: 25%;
+    flex: none;
+    width: max-content;
+    max-width: min(40%, 30rem);
+    padding: 6px 12px;
+    background: rgb(6 6 7 / 72%);
+    color: #fff;
+    font: 500 17px / 24px var(--noir-body);
+    translate: -50% 0;
+  }
+  html[data-noir]
+    .arena-page
+    .arena-workspace[data-active-side="B"]
+    .live-captions-text {
+    left: 75%;
+  }
+  html[data-noir] .arena-page .arena-workspace .live-captions-text:empty {
+    display: none;
+  }
+  /* The mic's band takes their place; the words go under the clock. */
+  html[data-noir]
+    .arena-page
+    .arena-workspace:has(.mic-band:not([hidden]))
+    .live-captions-text {
+    top: calc(50% + 64px);
+    bottom: auto;
+  }
+
+  /* ---- The clock: the frosted ring on the seam, at mid-height ---- */
+  html[data-noir] .arena-page .stage-clock {
+    top: 50%;
+    width: 96px;
+    height: 96px;
+    background: rgb(6 6 7 / 74%);
+    transform: translate(-50%, -50%);
+  }
+  /* Before the video plays, the stage's middle holds its title and keys:
+     the clock waits on the seam above the names. */
+  html[data-noir]
+    .arena-page
+    .arena-video-surface:not(:has(video:not([hidden])))
+    .stage-clock {
+    top: auto;
+    bottom: 64px;
+    transform: translateX(-50%);
+  }
+  html[data-noir] .arena-page .stage-ring {
+    inset: 7px;
+    -webkit-mask:
+      radial-gradient(
+        circle at center,
+        transparent 31px,
+        #000 32px 39px,
+        transparent 40px
+      ),
+      repeating-conic-gradient(#000 0 6deg, transparent 6deg 9deg);
+    -webkit-mask-composite: source-in;
+    mask:
+      radial-gradient(
+        circle at center,
+        transparent 31px,
+        #000 32px 39px,
+        transparent 40px
+      ),
+      repeating-conic-gradient(#000 0 6deg, transparent 6deg 9deg);
+    mask-composite: intersect;
+  }
+  html[data-noir] .arena-page .stage-clock-time {
+    max-width: 60px;
+  }
+  html[data-noir]
+    .arena-page
+    .stage-clock[data-phase="running"]
+    .stage-clock-time {
+    font-size: 18px;
+  }
+
+  /* ---- Each debater's name, side and mic at the bottom left of their half ---- */
+  html[data-noir] .arena-page .arena-workspace .stage-tag {
+    top: auto;
+    bottom: 22px;
+    left: 28px;
+    gap: 10px;
+    max-width: calc(50% - 56px);
+    min-height: 0;
+  }
+  html[data-noir] .arena-page .arena-workspace .stage-tag[data-stage-tag="B"] {
+    right: auto;
+    left: calc(50% + 28px);
+    flex-direction: row;
+    text-align: left;
+  }
+  html[data-noir] .arena-page .stage-tag-who {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+  }
+  html[data-noir] .arena-page .arena-workspace .stage-tag-who :is(a, strong) {
+    font-size: 17px;
+  }
+  html[data-noir] .arena-page .stage-tag-who > span,
+  html[data-noir] .arena-page .stage-tag[data-state] .stage-tag-who > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+  }
+  html[data-noir] .arena-page .stage-tag-who > span::before {
+    content: "";
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-top: 2px solid;
+    border-left: 2px solid;
+    transform: translateY(3px) rotate(45deg);
+  }
+  html[data-noir]
+    .arena-page
+    .stage-tag[data-stage-tag="B"]
+    .stage-tag-who
+    > span::before {
+    transform: translateY(-3px) rotate(225deg);
+  }
+  html[data-noir] .arena-page .stage-eq::after {
+    content: "Mic";
+    margin-left: 5px;
+    font: 400 10.5px / 1 var(--noir-mono);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  /* ---- The last answers: a thin strip along the stage's bottom ---- */
+  html[data-noir] .arena-page .arena-workspace .arena-endorsement {
+    height: 4px;
+    background: var(--noir-no);
+    box-shadow: none;
+  }
+  html[data-noir]
+    .arena-page
+    .arena-workspace
+    .arena-endorsement[data-empty="true"] {
+    background: rgb(255 255 255 / 14%);
+  }
+  html[data-noir] .arena-page .arena-workspace .arena-endorsement-fill {
+    background: var(--noir-yes);
+    box-shadow: 2px 0 0 #000;
+  }
+  html[data-noir] .arena-page .arena-workspace .arena-endorsement-card {
+    border-color: var(--noir-ctrl);
+    border-radius: 0;
+    background: var(--noir-solid);
+  }
+
+  /* ---- The Call key and its popover, at the stage's bottom right ---- */
+  html[data-noir] .arena-page .arena-workspace .noir-call {
+    position: absolute;
+    right: 24px;
+    bottom: 30px;
+    z-index: 8;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+  }
+  html[data-noir] .arena-page .arena-workspace .noir-call[hidden] {
+    display: none;
+  }
+  html[data-noir] .arena-page .arena-workspace .noir-call-key,
+  html[data-noir] .arena-page .arena-workspace .noir-call-pop {
+    --noir-cut: 10px;
+    background:
+      linear-gradient(var(--noir-edge), var(--noir-edge)) top left / 100% 1px
+        no-repeat,
+      linear-gradient(var(--noir-edge), var(--noir-edge)) top left / 1px 100%
+        no-repeat,
+      linear-gradient(var(--noir-edge), var(--noir-edge)) top right / 1px
+        calc(100% - var(--noir-cut)) no-repeat,
+      linear-gradient(var(--noir-edge), var(--noir-edge)) bottom left /
+        calc(100% - var(--noir-cut)) 1px no-repeat,
+      linear-gradient(
+        135deg,
+        var(--noir-fill) calc(100% - 0.7071 * var(--noir-cut) - 1px),
+        var(--noir-edge) calc(100% - 0.7071 * var(--noir-cut) - 1px)
+          calc(100% - 0.7071 * var(--noir-cut)),
+        transparent calc(100% - 0.7071 * var(--noir-cut))
+      );
+  }
+  html[data-noir] .arena-page .arena-workspace .noir-call-key {
+    --noir-fill: var(--noir-acid);
+    --noir-edge: var(--noir-acid);
+    width: 72px;
+    height: 60px;
+    min-height: 60px;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    color: var(--noir-on);
+    font: 400 14px / 1 var(--noir-mono);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+  html[data-noir] .arena-page .arena-workspace .noir-call-key:hover,
+  html[data-noir]
+    .arena-page
+    .arena-workspace
+    .noir-call-key[aria-expanded="true"] {
+    --noir-fill: #d6d6dc;
+    --noir-edge: #d6d6dc;
+  }
+  html[data-noir] .arena-page .arena-workspace .noir-call-key:active {
+    transform: translateY(1px);
+  }
+  html[data-noir] .arena-page .arena-workspace .noir-call-clock {
+    color: var(--noir-text);
+    font: 400 11px / 14px var(--noir-mono);
+    letter-spacing: 0.1em;
+    font-variant-numeric: tabular-nums;
+    text-shadow: 0 1px 6px rgb(0 0 0 / 85%);
+  }
+  html[data-noir] .arena-page .arena-workspace .noir-call-clock:empty {
+    display: none;
+  }
+  html[data-noir] .arena-page .arena-workspace .noir-call-clock[data-ending] {
+    color: var(--noir-no);
+  }
+  html[data-noir] .arena-page .arena-workspace .noir-call-pop {
+    --noir-fill: rgb(10 10 12 / 95%);
+    --noir-edge: var(--noir-ctrl);
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 10px);
+    box-sizing: border-box;
+    width: 348px;
+    max-height: min(70vh, 34rem);
+    overflow-y: auto;
+    padding: 16px;
+    overscroll-behavior: contain;
+  }
+  html[data-noir] .arena-page .arena-workspace .noir-call-pop[hidden] {
+    display: none;
+  }
+  html[data-noir] .arena-page .arena-workspace .noir-call-pop:focus-visible {
+    outline: 2px solid var(--noir-text);
+    outline-offset: 2px;
+  }
+  /* The answer panel inside: the same controls, stacked for the popover:
+     the turn and its clock, the read, the sizes, then Yes and No. */
+  html[data-noir] .arena-page .arena-workspace .noir-call-pop .stake-panel {
+    gap: 12px 10px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    translate: none;
+  }
+  html[data-noir]
+    .arena-page
+    .arena-workspace
+    .noir-call-pop
+    .stake-panel
+    :is(.stake-turn, .stake-size legend) {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    overflow: visible;
+    clip-path: none;
+    white-space: normal;
+  }
+  html[data-noir] .arena-page .arena-workspace .noir-call-pop .stake-turn {
+    grid-row: 1;
+    grid-column: 1 / -1;
+  }
+  html[data-noir]
+    .arena-page
+    .arena-workspace
+    .noir-call-pop
+    .stake-turn[hidden] {
+    display: none;
+  }
+  html[data-noir]
+    .arena-page
+    .noir-call-pop
+    :is(.stake-turn-title, .stake-clock, .stake-size legend, .stake-read) {
+    color: var(--noir-text);
+    font: 400 11px / 16px var(--noir-mono);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+  html[data-noir]
+    .arena-page
+    .noir-call-pop
+    :is(.stake-size legend, .stake-read) {
+    color: var(--noir-muted);
+  }
+  html[data-noir] .arena-page .noir-call-pop .stake-clock.is-ending {
+    color: var(--noir-no);
+  }
+  html[data-noir] .arena-page .noir-call-pop .stake-progress span {
+    background: var(--noir-text);
+  }
+  html[data-noir] .arena-page .arena-workspace .noir-call-pop .stake-read {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+  html[data-noir]
+    .arena-page
+    .arena-workspace
+    .noir-call-pop
+    .stake-read-row
+    input {
+    border: 0;
+  }
+  html[data-noir] .arena-page .arena-workspace .noir-call-pop .stake-size {
+    grid-row: 3;
+    grid-column: 1 / -1;
+  }
+  html[data-noir]
+    .arena-page
+    .arena-workspace
+    .noir-call-pop
+    .stake-chips
+    button {
+    height: 36px;
+    min-height: 36px;
+  }
+  html[data-noir]
+    .arena-page
+    .arena-workspace
+    .noir-call-pop
+    :is(.stake-yes, .stake-no, .stake-ticket .stake-confirm) {
+    grid-row: 4;
+    height: 48px;
+    min-height: 48px;
+  }
+  html[data-noir]
+    .arena-page
+    .arena-workspace
+    .noir-call-pop
+    .stake-panel
+    :is(.stake-error, .stake-signin) {
+    grid-row: 5;
+  }
+  html[data-noir] .arena-page .arena-workspace .noir-call-pop .stake-status {
+    position: static;
+    grid-row: 6;
+    grid-column: 1 / -1;
+    width: auto;
+    height: auto;
+    margin: 0;
+    overflow: visible;
+    clip-path: none;
+    color: var(--noir-muted);
+    white-space: normal;
+  }
+
+  /* ---- The panel: the status line and the speaker's keys, then the tabs ---- */
+  html[data-noir] .arena-page .arena-workspace .queue-banner {
+    margin: 14px 20px 0;
+  }
+  html[data-noir] .arena-page .arena-workspace .arena-watch .media-status-row {
+    grid-area: status;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    height: auto;
+    min-height: 0;
+    margin: 0;
+    padding: 14px 20px 0;
+    overflow: visible;
+    font: 400 11.5px / 16px var(--noir-mono);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  html[data-noir]
+    .arena-page
+    .arena-workspace
+    .arena-watch
+    .media-status-row:has(+ .media-actions > button:not([hidden])) {
+    padding-right: 20px;
+  }
+  html[data-noir]
+    .arena-page
+    .arena-workspace
+    .arena-watch
+    .media-status-row
+    p {
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+    white-space: normal;
+  }
+  html[data-noir] .arena-page .arena-workspace .arena-watch .media-actions {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    height: auto;
+    margin: 0;
+    pointer-events: auto;
+  }
+  html[data-noir] .arena-page .arena-workspace .arena-watch > .media-actions {
+    grid-area: actions;
+    padding: 10px 20px 0;
+  }
+  html[data-noir]
+    .arena-page
+    .arena-workspace
+    .arena-watch
+    > .media-actions:not(:has(> button:not([hidden]))) {
+    display: none;
+  }
+  html[data-noir]
+    .arena-page
+    .arena-workspace
+    .arena-watch
+    .media-actions
+    button {
+    min-height: 36px;
+    padding: 0 12px;
+    border: 1px solid var(--noir-ctrl);
+    border-radius: 4px;
+    background: transparent;
+    color: var(--noir-text);
+    font: 400 12px / 1 var(--noir-mono);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  html[data-noir]
+    .arena-page
+    .arena-workspace
+    .arena-watch
+    .media-actions
+    button:hover {
+    background: var(--noir-hover);
+  }
+  html[data-noir] .arena-page .arena-workspace .media-operator {
+    grid-area: operator;
+    max-height: 40vh;
+    margin: 10px 20px 0;
+    overflow-y: auto;
+  }
+
+  html[data-noir] .arena-page .arena-workspace .arena-insight {
+    min-height: 0;
+    padding: 0;
+    border-radius: 0;
+    background: none;
+  }
+  html[data-noir] .arena-page .arena-workspace[data-tab="chat"] .arena-insight {
+    min-height: 0;
+  }
+  html[data-noir] .arena-page .arena-workspace .arena-tabs {
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 14px 20px 0;
+    border: 0;
+    border-radius: 0;
+  }
+  html[data-noir] .arena-page .arena-workspace .arena-tabs [role="tab"] {
+    flex: none;
+    min-height: 36px;
+    padding: 0 11px;
+    border: 1px solid var(--noir-ctrl);
+    border-radius: 4px;
+    background: transparent;
+    color: var(--noir-text);
+    font: 400 12.5px / 1 var(--noir-mono);
+    letter-spacing: 0.08em;
+  }
+  html[data-noir]
+    .arena-page
+    .arena-workspace
+    .arena-tabs
+    [role="tab"][aria-selected="true"] {
+    border-color: var(--noir-acid);
+    background: rgb(255 255 255 / 14%);
+    color: var(--noir-acid);
+  }
+  html[data-noir] .arena-page .arena-workspace .arena-tabs [role="tab"]:hover {
+    background: var(--noir-hover);
+  }
+  /* With the mic's tab, five tabs still take one row. */
+  html[data-noir]
+    .arena-page
+    .arena-workspace
+    .arena-tabs:has(#arena-tab-mic:not([hidden]))
+    [role="tab"] {
+    padding: 0 8px;
+    font-size: 12px;
+    letter-spacing: 0.06em;
+  }
+  html[data-noir]
+    .arena-page
+    .arena-workspace
+    .arena-insight
+    > :not(.arena-tabs) {
+    margin-top: 0;
+    padding: 14px 20px 20px;
+    border-radius: 0;
+    background: none;
+  }
+
+  /* Chat: the messages fill the panel, the field and its key at the bottom. */
+  html[data-noir] .arena-page .arena-workspace .arena-insight > #arena-chat {
+    grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      "heading heading"
+      "state older"
+      "feed feed"
+      "form form"
+      "status status";
+    min-height: 0;
+    padding: 0;
+  }
+  html[data-noir] .arena-page .arena-insight > #arena-chat .live-chat-heading {
+    min-height: 0;
+    padding: 10px 20px 0;
+  }
+  html[data-noir]
+    .arena-page
+    .arena-insight
+    > #arena-chat
+    .live-chat-connection {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    font: 400 11px / 16px var(--noir-mono);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  html[data-noir]
+    .arena-page
+    .arena-insight
+    > #arena-chat
+    .chat-more
+    > summary {
+    width: 32px;
+    height: 32px;
+    border-radius: 4px;
+  }
+  html[data-noir] .arena-page .arena-insight > #arena-chat .live-chat-state {
+    height: auto;
+    padding: 0 20px;
+  }
+  html[data-noir]
+    .arena-page
+    .arena-workspace
+    .arena-insight
+    > #arena-chat
+    .chat-older {
+    margin-right: 20px;
+  }
+  html[data-noir] .arena-page .arena-insight > #arena-chat .community-messages {
+    padding: 6px 20px 10px;
+  }
+  html[data-noir]
+    .arena-page
+    .arena-workspace
+    .arena-insight
+    > #arena-chat
+    .chat-new {
+    z-index: 1;
+    grid-area: feed;
+    margin-bottom: 10px;
+    border: 1px solid var(--noir-ctrl);
+    border-radius: 4px;
+    background: var(--noir-solid);
+    font-family: var(--noir-mono);
+    letter-spacing: 0.06em;
+  }
+  html[data-noir] .arena-page .arena-insight > #arena-chat .community-message {
+    padding: 4px 0;
+    color: var(--noir-text);
+  }
+  html[data-noir]
+    .arena-page
+    .arena-insight
+    > #arena-chat
+    .community-message-author {
+    font-weight: 600;
+  }
+  html[data-noir] .arena-page .arena-insight > #arena-chat form {
+    margin: 0;
+    padding: 12px 20px;
+    border-top: 1px solid var(--noir-line);
+  }
+  html[data-noir] .arena-page .arena-insight > #arena-chat .form-help {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  html[data-noir] .arena-page .arena-insight > #arena-chat .chat-status {
+    height: auto;
+    margin: 0;
+    padding: 0 20px 12px;
+    font-family: var(--noir-mono);
+    letter-spacing: 0.06em;
+  }
+  html[data-noir] .arena-page .arena-insight > #arena-chat .chat-status:empty {
+    padding: 0;
+  }
+  html[data-noir] .arena-page .arena-insight .arena-chat-compose {
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
+  html[data-noir]
+    .arena-page
+    .arena-insight
+    .arena-chat-compose:has(textarea:focus-visible) {
+    outline: none;
+  }
+  html[data-noir]
+    .arena-page
+    .arena-workspace
+    .arena-insight
+    .arena-chat-compose
+    textarea {
+    min-height: 44px;
+    padding: 11px 14px;
+    border: 1px solid var(--noir-ctrl);
+    background: var(--noir-solid);
+  }
+  html[data-noir]
+    .arena-page
+    .arena-workspace
+    .arena-insight
+    .arena-chat-compose
+    textarea:focus-visible {
+    outline: 2px solid var(--noir-text);
+    outline-offset: 2px;
+  }
+  html[data-noir]
+    .arena-page
+    .arena-workspace
+    .arena-insight
+    .arena-chat-compose
+    button {
+    width: 56px;
+    height: 44px;
+    border-radius: 0;
+    background: var(--noir-acid);
+    color: var(--noir-on);
+    clip-path: polygon(
+      0 0,
+      100% 0,
+      100% calc(100% - var(--noir-cut)),
+      calc(100% - var(--noir-cut)) 100%,
+      0 100%
+    );
+  }
+
+  /* ---- Borrow the mic: its band in the middle, above the captions' place ---- */
+  html[data-noir] .arena-page .arena-workspace .arena-video-surface .mic-band {
+    bottom: 124px;
+    left: 50%;
+    width: min(600px, 64%);
+    max-width: none;
+    translate: -50% 0;
+  }
+
+  /* ---- A replay: the turns' timeline along the stage's bottom, above the
+     video's own controls; the names and the Call key above it ---- */
+  html[data-noir] .arena-page .arena-workspace .arena-timeline {
+    --track: rgb(255 255 255 / 22%);
+    position: absolute;
+    grid-area: watch;
+    z-index: 7;
+    right: 24px;
+    bottom: 64px;
+    left: 24px;
+    margin: 0;
+  }
+  html[data-noir] .arena-page .arena-timeline-track {
+    border-radius: 0;
+    background: linear-gradient(
+      90deg,
+      var(--noir-text) calc(var(--progress, 0) * 100%),
+      var(--track) 0
+    );
+  }
+  html[data-noir] .arena-page .arena-timeline-turn button:not(:disabled):hover {
+    --track: rgb(255 255 255 / 34%);
+  }
+  html[data-noir] .arena-page .arena-timeline-thumb {
+    width: 12px;
+    height: 12px;
+    margin: -6px 0 0 -6px;
+    border-radius: 0;
+    background: var(--noir-text);
+    box-shadow: 0 0 0 3px #000;
+  }
+  html[data-noir]
+    .arena-page
+    .arena-workspace:has(.arena-timeline)
+    :is(.stage-tag, .noir-call) {
+    bottom: 120px;
+  }
+  html[data-noir]
+    .arena-page
+    .arena-workspace:has(.arena-timeline)
+    .arena-video-surface
+    .mic-band {
+    bottom: 214px;
+  }
 }

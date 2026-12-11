@@ -121,9 +121,10 @@ request), and the landing's own header.
 
 ## The debate room
 
-Built in `public/noir-room.css`, stylesheet only: the page's markup, scripts, data hooks, requests,
-media sessions and the recording template are unchanged (`tests/noir-room.test.js` checks the
-recording page is identical with the switch on).
+Built in `public/noir-room.css`. The page's markup, data hooks, requests, media sessions and the
+recording template are unchanged (`tests/noir-room.test.js` checks the recording page is identical
+with the switch on). On a computer, `frontend/debate-layout.ts` also arranges the room, only with the
+switch on; off, it takes today's path.
 
 - **Phone full screen, upright.** The cameras stay one over the other on a 2 px black seam, and the
   speaker's camera takes a 2 px ring in its side's colour. The clock is an 80 px frosted ring
@@ -138,10 +139,39 @@ recording page is identical with the switch on).
   title.
 - **Phone on its side.** The same parts; the question stays centred over the answers, where the
   app puts it, because the names take the top corners.
-- **Computer and tablet.** The question and the live line are always shown over the video (they
-  waited for a hover), under a dark shade, with the names in the top corners without plates and
-  the frosted clock between them. The answer bar stays under the video and the results stay in
-  the right-hand panel, so the stage carries no results block and there is no "Your call" panel.
+- **Tablet (600 to 959 px wide).** The question and the live line are always shown over the video
+  (they waited for a hover), under a dark shade, with the names in the top corners without plates
+  and the frosted clock between them. The answer bar stays under the video.
+- **Computer (from 960 × 500, the page's one-screen layout).** The prototype's room. The stage
+  fills the window under the header, down to its bottom, with no padding or rounded card; the panel
+  takes 372 px on the right, behind a 1 px line.
+  - The two cameras fill their halves, cropped to fit, on the seam; the speaker's half takes a 2 px
+    line in its side's colour. A replay's recording fills the stage the same way.
+  - Top left, over a dark shade: LIVE and the live line, then the question in large type, then the
+    argument being made now (the scoreboard's line, when the outline is on) with a white rule.
+  - Top right: square glass keys for captions and Enlarge video. The chat-over-video key is gone,
+    because chat is always in the panel.
+  - The clock is the frosted ring on the seam at mid-height. Before the video plays, it waits on
+    the seam above the names, clear of the stage's title and keys.
+  - Each name sits at the bottom left of its half, with its side and, while it speaks, a white Mic
+    tag with the level bars.
+  - Bottom right: the white Call key with the window's clock under it. It opens the page's own
+    answer panel, moved into a popover above it: the same controls and requests, stacked (the
+    turn and its clock, the read, the sizes, then Yes and No). The key is a real button that says
+    it is expanded; focus moves into the popover; Escape or a click elsewhere closes it and gives
+    the key its focus back; tabbing past its end closes it. There is no key while the panel takes
+    no answers.
+  - The last answers are the thin strip along the stage's bottom: green yes share, red track.
+  - Captions sit under the speaker's half, above the names; while the mic's band shows, they move
+    under the clock. The band sits in the middle above the names.
+  - A replay's turn timeline runs along the stage's bottom, above the video's own controls; the
+    names and the Call key rise above it.
+  - The panel: the status line and the speaker's own keys (join, sound, mute, leave) and the
+    operator's controls head it, as the prototype's debater dock does; then the tabs in the
+    prototype's order: Chat (selected first), the outline, the mic, Results and About. A replay's
+    results, under the stage elsewhere, are a tab here. Chat's messages fill the panel, with the
+    field and its key at the bottom.
+  - Enlarge video still works, with the Call key and the stage's parts inside it.
 - **Colour.** Orange stays on the mic's parts (its key, badges, band edge and invite). The page's
   other "ending" cues (the clock's last ten seconds, the ticket's closing clock, the emblem) were
   orange and take Noir's red, as the prototype's timed ring does.
@@ -154,8 +184,8 @@ Left out, and why:
   who speaks or types, so there is no third picture to show. Opening the seam needs an asker video
   track, which is a media-session change and is not made without the founder's go-ahead. The band
   is restyled in place.
-- **The prototype's computer room filling the window** with the call key over the video. The app
-  keeps its stage, its bar under it and its right-hand panel, whose scripts measure the stage.
+- **The prototype's share and report keys over the stage.** Share and report stay in chat's ···
+  menu; the stage shows only keys the app already has.
 - **Captions over the video**, which the app does not show in the full screen today.
 
 ## Stash, Me and Yapper

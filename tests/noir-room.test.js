@@ -1,7 +1,8 @@
 // The Noir debate room (Decision 0019): public/noir-room.css restyles the
-// debate page and its phone full screen without touching their markup or
-// scripts, keeps orange for the mic, and never reaches the page LiveKit
-// egress records.
+// debate page and its phone full screen without touching their markup,
+// keeps orange for the mic, and never reaches the page LiveKit egress
+// records. On a computer the room is the prototype's: frontend/
+// debate-layout.ts arranges it, only with the switch on.
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, it } from "node:test";
@@ -99,6 +100,95 @@ describe("the Noir debate room", () => {
       before.lastIndexOf("prefers-reduced-motion: no-preference") >
         before.lastIndexOf("}\n}"),
     );
+  });
+
+  describe("on a computer", () => {
+    const query = "(min-width: 960px) and (min-height: 500px)";
+    // The computer block of the stylesheet, up to its closing brace.
+    const opening = css.indexOf(`@media ${query} {`);
+    const room = (() => {
+      let depth = 0;
+      for (let index = css.indexOf("{", opening); ; index++) {
+        if (css[index] === "{") depth++;
+        else if (css[index] === "}" && --depth === 0)
+          return css.slice(opening, index + 1);
+      }
+    })();
+    const layout = read("frontend/debate-layout.ts");
+
+    it("is the page's one-screen layout, read by the script from the same query", () => {
+      assert.ok(opening > 0);
+      assert.ok(
+        layout.includes(`const noirRoom = matchMedia("${query}");`),
+        "the script's query",
+      );
+      // The Call key and its popover are styled there and nowhere else.
+      const elsewhere =
+        css.slice(0, opening) + css.slice(opening + room.length);
+      assert.doesNotMatch(elsewhere, /noir-call/);
+      assert.match(room, /\.noir-call-pop\b/);
+      // The stage fills the window: no page padding, the panel at 372 px.
+      assert.match(room, /--rail: 372px;/);
+      assert.match(room, /padding: 0;/);
+    });
+
+    it("takes a Noir branch only with the switch on", () => {
+      assert.match(
+        layout,
+        /const noir = document\.documentElement\.hasAttribute\("data-noir"\);/,
+      );
+      assert.match(
+        layout,
+        /const noirStage = \(\) => noir && noirRoom\.matches;/,
+      );
+      // Chat sits in the panel, first, only in the prototype's room.
+      assert.match(
+        layout,
+        /\(noirStage\(\) \|\| narrow\.matches \|\| !roomy\) && !watching/,
+      );
+      assert.match(layout, /if \(noir\) \{\s*arrange\(\);/);
+      assert.match(layout, /const replayResults = noir\s*\?/);
+      assert.match(layout, /if \(noir && topic\) \{/);
+      assert.match(layout, /if \(noir && panel && surface\) \{/);
+    });
+
+    it("opens the page's own answer panel from a Call key that says what it does", () => {
+      // A disclosure: a real button naming the popover it opens.
+      assert.match(layout, /key\.setAttribute\("aria-expanded", "false"\);/);
+      assert.match(
+        layout,
+        /key\.setAttribute\("aria-controls", "noir-call-pop"\);/,
+      );
+      assert.match(layout, /pop\.id = "noir-call-pop";/);
+      // The same panel, moved in, and home again off a computer.
+      assert.match(layout, /pop\.append\(panel\)/);
+      assert.match(layout, /home\.parent\.insertBefore\(panel, home\.next\)/);
+      // No key while the panel takes no answers.
+      assert.match(layout, /attributeFilter: \["hidden", "data-closed"\]/);
+      assert.match(
+        layout,
+        /const shown = \(\) => !panel\.hidden && !panel\.hasAttribute\("data-closed"\);/,
+      );
+      // Escape, before the enlarged video's own, and a click elsewhere close
+      // it; the key gets the focus back.
+      assert.match(layout, /event\.key !== "Escape"/);
+      assert.match(layout, /event\.stopPropagation\(\);\s*close\(true\);/);
+      assert.match(layout, /if \(refocus\) key\.focus\(\);/);
+      assert.match(room, /\.noir-call\[hidden\]\s*\{\s*display: none;/);
+    });
+
+    it("moves nothing on the stage, and keeps green and red for the answers", () => {
+      assert.doesNotMatch(room, /animation|transition/);
+      for (const rule of room.split("}")) {
+        if (!/var\(--noir-(yes|no)\)/.test(rule)) continue;
+        const selector = rule.slice(0, rule.indexOf("{"));
+        assert.match(
+          selector,
+          /data-side|data-stage-tag|data-active-side|endorsement|stake|ending/,
+          `green or red outside the answers: ${selector}`,
+        );
+      }
+    });
   });
 
   it("leaves the recording page egress records as it is", async () => {
