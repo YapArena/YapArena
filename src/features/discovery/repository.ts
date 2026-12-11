@@ -1,6 +1,7 @@
 import type { Pool } from "pg";
 import { resolveAvatarId } from "../identity/avatars.ts";
 
+import { SYNTHETIC_PREFIX } from "./synthetic-figures.ts";
 import type { TopicCategory } from "./topic-categories.ts";
 import type {
   DebateStatus,
@@ -122,6 +123,14 @@ const debateJoins = `FROM debates d
   LEFT JOIN public_profiles pa ON pa.id = d.speaker_a_profile_id AND pa.publication_state = 'published'
   LEFT JOIN public_profiles pb ON pb.id = d.speaker_b_profile_id AND pb.publication_state = 'published'`;
 
+// The staging seed's synthetic debates and topics (scripts/seed-noir-demo.ts):
+// marked demo, with the seed's slug prefix. Only the Noir home lists them
+// (listSyntheticDebates); every other list leaves them out. The prefix is a
+// constant of letters and hyphens, so it is safe inside the pattern.
+const syntheticPattern = `'${SYNTHETIC_PREFIX}%'`;
+const synthetic = (alias: string) =>
+  `(${alias}.is_demo AND ${alias}.slug LIKE ${syntheticPattern})`;
+
 export function createDiscoveryRepository(database: Pick<Pool, "query">) {
   async function watchableDebates(limit: number): Promise<PublicDebate[]> {
     // Rank recent playable debates by revealed human YAP premium volume.
@@ -185,6 +194,7 @@ export function createDiscoveryRepository(database: Pick<Pool, "query">) {
         `SELECT ${topicColumns}
          FROM topics
          WHERE publication_state = 'published'
+           AND NOT ${synthetic("topics")}
            AND ($1 = '' OR to_tsvector('simple', title || ' ' || summary)
              @@ websearch_to_tsquery('simple', $1))
            ${category ? "AND category = $4" : ""}
@@ -253,10 +263,14 @@ export function createDiscoveryRepository(database: Pick<Pool, "query">) {
       limit?: number;
       offset?: number;
     }): Promise<PublicList<PublicDebate>> {
+      // A synthetic debate is listed only on its own topic's or speaker's
+      // page, which a synthetic debate's room links to.
       const result = await database.query<DebateRow>(
         `SELECT ${debateColumns}
          ${debateJoins}
          WHERE d.publication_state = 'published'
+           AND (NOT ${synthetic("d")} OR $3::text LIKE ${syntheticPattern}
+             OR $4::text LIKE ${syntheticPattern})
            AND ($1 = '' OR to_tsvector('simple', d.proposition)
              @@ websearch_to_tsquery('simple', $1)
              OR to_tsvector('simple', t.title || ' ' || t.summary)
@@ -281,6 +295,22 @@ export function createDiscoveryRepository(database: Pick<Pool, "query">) {
       );
       const mapped = result.rows.map(mapDebate);
       return page(mapped, limit, offset);
+    },
+
+    // The staging seed's synthetic debates, for the Noir home only (Decision
+    // 0019): published, marked demo and carrying the seed's prefix, with a
+    // topic that carries both too. The seed writes a few, so one bounded read.
+    async listSyntheticDebates(): Promise<PublicDebate[]> {
+      const result = await database.query<DebateRow>(
+        `SELECT ${debateColumns}
+         ${debateJoins}
+         WHERE d.publication_state = 'published' AND ${synthetic("d")}
+           AND ${synthetic("t")}
+           AND d.status IN ('live', 'scheduled', 'ready', 'replay', 'finalized')
+         ORDER BY d.created_at DESC, d.id DESC
+         LIMIT 24`,
+      );
+      return result.rows.map(mapDebate);
     },
 
     // Published, non-demo pages for /sitemap.xml, within the 50,000-URL limit
