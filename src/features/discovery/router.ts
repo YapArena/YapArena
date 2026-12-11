@@ -487,6 +487,7 @@ export function createDiscoveryRouter({
         }),
         matchmakingEnabled,
         selected.category ?? null,
+        noir,
       ),
     );
   });

@@ -291,13 +291,24 @@ cards (Home has no media), and "calls riding".
 
 ## The Pit
 
-Built in pull request 8 (`public/noir-pit.css`): a stylesheet only, with no change to a script, a
-page's markup, a request or a timer.
+Built in `public/noir-pit.css`, with three scripts that read the switch from the page
+(`frontend/queue-page.ts`, `frontend/queue-overlay.ts`, `frontend/matchmaking.ts`) and the Pit
+page's render function. No request, payload, timer or queue rule changes; with the switch off the
+scripts take today's paths.
 
 - **The Pit (`/queue`).** Each open question is a panel with the prototype's tick: the question, a
-  mono line for its category and who is waiting, then one cut-corner key per side. A drawn mark
-  tells the sides apart, green and up for the side that answers yes, red and down for the side
-  that answers no, and the side you queued on is filled with its colour. Two columns from 1200 px.
+  mono line for its category and who is waiting, then one cut-corner key per side, worded as the
+  prototype's ("Argue Yes"; the side's own words stay the key's data). A drawn mark tells the
+  sides apart, green and up for the side that answers yes, red and down for the side that answers
+  no, and the side you queued on is filled with its colour and reads "Leave queue", as today. Two
+  columns from 1200 px.
+- **The waiting card.** While your ticket waits, the Pit shows the prototype's card: "Looking for
+  someone to argue No", the question and your side, and Open and Leave. They do what the header
+  pill's link and Leave do (two page events that `frontend/matchmaking.ts` answers with the pill's
+  own code), so the pill steps aside on the Pit while the card shows. The prototype's flickering
+  emblem in the card is left out.
+- **A topic page's two sides** are a Pit panel, with the same marked keys filled in the side's
+  colour once you queue. Their words stay "Queue for this side".
 - **Call out (`/match`) and the new-question sheet.** The app's forms, field for field, as the
   founder ruled: Noir's mono labels, fields and keys only. The two tabs and Now / Propose times
   are squared, the live-opinions switch is squared and white when on, and its caution is marked
@@ -309,18 +320,13 @@ page's markup, a request or a timer.
   Chakra Petch for the timers, the headline, the quote and the topic; Share Tech Mono for the
   labels and the quote's author, in white; the kit's keys; the two speakers are panels with square
   side tags. The last 10 seconds of the countdown are Noir's red in place of coral: the overlay
-  sets `--warning`, which its script reads for the ring. The logo image is not shown: the
-  prototype's queue screen has none.
-- **Spelling.** The overlay's script writes its capitals with U shown as V, for the Dydema face,
-  beside the real spelling for screen readers. Noir shows the real spelling and hides the other.
-  So the headline changes in place and rises in, where the Dydema line slides, and the three dots
-  after "Finding other humans" do not pulse. "In queue" has no spoken twin, so the stylesheet
-  writes it; `tests/noir-pit.test.js` fails if the script's label changes.
-
-Not in pull request 8, because each needs a script or markup change: the prototype's words on a
-question's keys ("Argue yes") and its waiting card with Open and Leave, the sliding headline and
-its dots, the Λ capitals, and the emblem's ember in red (the script draws it in one of the visit's
-five colours). A topic page's side buttons are styled with the topic page.
+  sets `--warning`, which its script reads for the ring. The emblem's ember burns in Noir's red
+  where it took one of the visit's five colours. The logo image is not shown: the prototype's
+  queue screen has none.
+- **Spelling.** Under Noir the overlay's script writes the real spelling, not the Dydema face's U
+  as V, and draws each capital A of the headline as a turned V (Λ), as the prototype does, with
+  its pivot measured from the font. The headline slides between phases and the waiting dots pulse,
+  as today; screen readers hear the same sentences.
 
 ## Tokens
 

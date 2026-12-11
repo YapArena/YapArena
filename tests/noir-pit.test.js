@@ -7,12 +7,27 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
+import {
+  HEADLINES,
+  headlines,
+  holeView,
+  lambdaParts,
+  quoteAuthor,
+  topicSide,
+} from "../public/queue-overlay-logic.js";
+import { inscribe } from "../dist/features/discovery/inscribe.js";
+import {
+  argueLabel,
+  sideButtonView,
+  waitingCardView,
+} from "../public/queue-page-model.js";
+import { renderQueue } from "../dist/features/discovery/web.js";
+import { list, topic } from "./page-fixtures.js";
 
 const file = (path) =>
   readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const css = file("public/noir-pit.css").replace(/\/\*[\s\S]*?\*\//g, "");
 const overlay = file("frontend/queue-overlay.ts");
-const overlayLogic = file("frontend/queue-overlay-logic.ts");
 const matchmaking = file("frontend/matchmaking.ts");
 // Where each class the stylesheet names is written: the scripts that build
 // the Pit's pieces at run time, and the functions that render its pages.
@@ -86,7 +101,7 @@ const written = (name) =>
 // The Pit's own classes. Anything else in a selector (a kit button, a form,
 // a page head) only narrows a rule that already names one of these.
 const own =
-  /^(queue-(page|page-note|list|row|row-[a-z]+|request|create|create-[a-z]+|similar|banner|overlay)|qo-[a-z-]+|match-(page|tab|panel-title|card-title|switch|switch-options|dialog|dialog-[a-z]+|countdown)|live-opinions(-[a-z]+)?)$/;
+  /^(queue-(page|page-note|list|row|row-[a-z]+|request|create|create-[a-z]+|similar|banner|overlay|wait|wait-[a-z]+|card|head|title|help|sides|side|button)|qo-[a-z-]+|match-(page|tab|panel-title|card-title|switch|switch-options|dialog|dialog-[a-z]+|countdown)|live-opinions(-[a-z]+)?)$/;
 
 const all = rules(css);
 const selectors = all.flatMap(([list]) => listed(list));
@@ -148,35 +163,130 @@ describe("the Pit's Noir stylesheet", () => {
       if (display && display[1] !== "none") shown.push(list);
     }
     assert.deepEqual(shown, [
+      "html[data-noir] .queue-wait-keys",
       "html[data-noir] .match-dialog-actions",
-      "html[data-noir] .qo-head",
+      "html[data-noir] .qo-la",
     ]);
     assert.ok(!/\bhead\.hidden\b/.test(overlay));
     assert.ok(!/\bactions\.hidden\b/.test(matchmaking));
   });
 
-  it("shows the real spelling only where the overlay writes one", () => {
-    // noir-pit.css hides the capitals written with V for U and shows their
-    // spoken twin; that holds only while each of the three has one.
-    assert.match(overlay, /element\("span", "sr-only", text\)/);
-    assert.match(overlay, /sideLine\.append\(sideSpoken, sideShown\)/);
-    assert.match(overlay, /head\.append\(headSpoken, track\)/);
-    assert.match(overlay, /who\.append\(whoSpoken, whoShown\)/);
-    assert.ok(
-      selectors.includes(
-        'html[data-noir] .queue-overlay :is(.qo-topic-side, .qo-head, .qo-who) > [aria-hidden="true"]',
-      ),
+  it("writes the real spelling and the turned V only under Noir", () => {
+    // Off, every word is inscribed for the Dydema face, as today.
+    assert.deepEqual(headlines(false), HEADLINES);
+    assert.equal(topicSide("Yes").shown, inscribe("you argue"));
+    assert.equal(quoteAuthor("Ada Lovelace"), inscribe("ada lovelace"));
+    const ticket = { queuedAt: new Date(0).toISOString() };
+    assert.equal(
+      holeView("waiting", { ticket }, 5000).label,
+      inscribe("in queue"),
     );
-    assert.ok(
-      selectors.includes(
-        "html[data-noir] .queue-overlay :is(.qo-topic-side, .qo-head, .qo-who) > .sr-only",
-      ),
+    // On, the same words keep their spelling; what screen readers hear is
+    // the same either way.
+    assert.deepEqual(
+      headlines(true).map(({ spoken }) => spoken),
+      HEADLINES.map(({ spoken }) => spoken),
     );
-    // The label under the waiting time has no twin; the stylesheet writes it.
-    assert.match(overlayLogic, /label: inscribe\("in queue"\)/);
+    assert.deepEqual(headlines(true)[0].lines, ["finding", "other humans"]);
+    assert.deepEqual(topicSide("Yes", true), {
+      shown: "you argue",
+      side: "yes",
+      spoken: "You argue Yes on the topic",
+    });
+    assert.equal(quoteAuthor("Ada Lovelace", true), "ada lovelace");
+    assert.equal(holeView("waiting", { ticket }, 5000, true).label, "in queue");
+    // Each a of a headline line is its own piece, drawn as a turned V.
+    assert.deepEqual(lambdaParts("the arena"), [
+      { text: "the ", la: false },
+      { text: "a", la: true },
+      { text: "ren", la: false },
+      { text: "a", la: true },
+    ]);
+    // The overlay asks the page, and the ember burns in Noir's red there.
     assert.match(
-      css,
-      /html\[data-noir\] \.queue-overlay\.is-waiting \.qo-hole-label::after \{\s*content: "in queue";/,
+      overlay,
+      /const noir = document\.documentElement\.hasAttribute\("data-noir"\)/,
+    );
+    assert.match(overlay, /getPropertyValue\("--noir-no"\)/);
+    assert.match(overlay, /element\("span", "qo-la", "v"\)/);
+    // Nothing in the stylesheet swaps the spelling any more.
+    assert.doesNotMatch(css, /sr-only|content: "in queue"/);
+  });
+
+  it("words the Pit's keys and shows the waiting card only under Noir", () => {
+    const keyText = (page, side, label) =>
+      new RegExp(
+        `data-request-side="${side}" data-side-label="${label}">([^<]*)</button>`,
+      ).exec(page)?.[1];
+    const off = renderQueue("https://arena.example", list([topic]), true);
+    const on = renderQueue(
+      "https://arena.example",
+      list([topic]),
+      true,
+      null,
+      true,
+    );
+    // Off, the key carries the side's own words, as today; on, the
+    // prototype's, and the side's words stay the key's data.
+    assert.equal(keyText(off, "A", topic.sideALabel), topic.sideALabel);
+    assert.equal(
+      keyText(on, "B", topic.sideBLabel),
+      argueLabel(topic.sideBLabel),
+    );
+    assert.equal(argueLabel("Yes"), "Argue Yes");
+    assert.equal(on.replace(/>Argue /g, ">"), off);
+    // The script redraws the same words, and your side still reads Leave
+    // queue.
+    assert.match(
+      file("frontend/queue-page.ts"),
+      /const shownLabel = \(label: string\) => \(noir \? argueLabel\(label\) : label\)/,
+    );
+    const ticket = (status) => ({
+      serverNow: "2026-11-06T12:00:00.000Z",
+      ticket: {
+        id: "t1",
+        topicSlug: topic.slug,
+        topicTitle: "Should cities ban cars?",
+        side: "A",
+        sideLabel: "Yes",
+        status,
+        closedReason: null,
+        queuedAt: "2026-11-06T11:59:00.000Z",
+      },
+      offer: null,
+      debate: null,
+      challenge: null,
+      upcoming: null,
+    });
+    assert.equal(
+      sideButtonView(ticket("searching"), topic.slug, "A", argueLabel("Yes"))
+        .text,
+      "Leave queue",
+    );
+    // The card: only while the ticket waits for a match.
+    assert.deepEqual(waitingCardView(ticket("searching"), "No"), {
+      title: "Looking for someone to argue No",
+      meta: "Should cities ban cars? · you: Yes",
+    });
+    assert.equal(
+      waitingCardView(ticket("searching"), null).title,
+      "Looking for someone on the other side",
+    );
+    assert.equal(waitingCardView(ticket("matched"), "No"), null);
+    assert.equal(waitingCardView(null, "No"), null);
+    // Its keys ask frontend/matchmaking.ts for the pill's own actions, and
+    // the page builds it only under Noir.
+    const page = file("frontend/queue-page.ts");
+    assert.match(page, /const waitCard = noir \? createWaitCard\(\) : null;/);
+    assert.match(page, /new Event\("yap:queue-open"\)/);
+    assert.match(page, /new Event\("yap:queue-leave"\)/);
+    assert.match(
+      matchmaking,
+      /addEventListener\("yap:queue-open", \(\) => \{\s*if \(ticketPhase\(state\) === "waiting" && state\?\.ticket\) reopen\(\);/,
+    );
+    assert.match(
+      matchmaking,
+      /addEventListener\("yap:queue-leave", \(\) => \{\s*if \(isQueued\(state\)\) void leave\(\);/,
     );
   });
 
@@ -199,7 +309,7 @@ describe("the Pit's Noir stylesheet", () => {
       if (/--noir-yes|--noir-no/.test(body)) {
         assert.match(
           list,
-          /queue-request|queue-create-choice|queue-create-error|\.queue-overlay$/,
+          /queue-request|queue-button|queue-create-choice|queue-create-error|\.queue-overlay$/,
           list,
         );
       }

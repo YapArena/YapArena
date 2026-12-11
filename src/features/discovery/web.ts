@@ -342,10 +342,13 @@ export function renderQueue(
   list: PublicList<PublicTopic>,
   matchmaking = false,
   category: TopicCategory | null = null,
+  noir = false,
 ) {
   const base = `/queue${category ? `?category=${category}` : ""}`;
+  // Under the Noir identity (Decision 0019) a side key reads "Argue Yes", as
+  // frontend/queue-page.ts redraws it; the side's own words stay its data.
   const sideButton = (topic: PublicTopic, key: "A" | "B", label: string) =>
-    html`<button class="btn btn-secondary btn-sm queue-request" type="button" data-queue-request="${topic.slug}" data-request-side="${key}" data-side-label="${label}">${label}</button>`;
+    html`<button class="btn btn-secondary btn-sm queue-request" type="button" data-queue-request="${topic.slug}" data-request-side="${key}" data-side-label="${label}">${noir ? `Argue ${label}` : label}</button>`;
   // The queue refuses demo examples, so their rows name the sides instead of
   // offering buttons.
   const queueable = (topic: PublicTopic) => matchmaking && !topic.isDemo;

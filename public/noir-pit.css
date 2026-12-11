@@ -20,7 +20,8 @@
    are the shape's fill and its 1 px edge. */
 html[data-noir] .qo-button,
 html[data-noir] .match-dialog .small-button,
-html[data-noir] .queue-create-choice label {
+html[data-noir] .queue-create-choice label,
+html[data-noir] .queue-button[aria-pressed="true"] {
   --noir-fill: var(--noir-solid);
   --noir-edge: var(--noir-ctrl);
   border: 1px solid transparent;
@@ -55,6 +56,7 @@ html[data-noir] .queue-create-choice label {
    (side A), red and a downward mark for the side that answers no (side B).
    The marks are drawn, so each key keeps its own words. */
 html[data-noir] .queue-request::before,
+html[data-noir] .queue-button::before,
 html[data-noir] .queue-create-choice label::before {
   content: "";
   flex: none;
@@ -65,12 +67,14 @@ html[data-noir] .queue-create-choice label::before {
   transform: translateY(2px) rotate(45deg);
 }
 html[data-noir] .queue-request[data-request-side="B"]::before,
+html[data-noir] .queue-button[data-queue-side="B"]::before,
 html[data-noir] .queue-create-choice label:has(input[value="B"])::before {
   border-color: var(--noir-no);
   transform: translateY(-2px) rotate(225deg);
 }
 /* The side you are on is filled with its colour. */
 html[data-noir] .queue-request[aria-pressed="true"],
+html[data-noir] .queue-button[aria-pressed="true"],
 html[data-noir] .queue-create-choice label:has(:checked) {
   --noir-fill: var(--noir-yes);
   --noir-edge: var(--noir-yes);
@@ -78,11 +82,13 @@ html[data-noir] .queue-create-choice label:has(:checked) {
   color: var(--noir-on);
 }
 html[data-noir] .queue-request[data-request-side="B"][aria-pressed="true"],
+html[data-noir] .queue-button[data-queue-side="B"][aria-pressed="true"],
 html[data-noir] .queue-create-choice label:has(input[value="B"]:checked) {
   --noir-fill: var(--noir-no);
   --noir-edge: var(--noir-no);
 }
 html[data-noir] .queue-request[aria-pressed="true"]::before,
+html[data-noir] .queue-button[aria-pressed="true"]::before,
 html[data-noir] .queue-create-choice label:has(:checked)::before {
   border-color: var(--noir-on);
 }
@@ -183,6 +189,99 @@ html[data-noir] .queue-page-note {
   html[data-noir] .queue-page .queue-row-title {
     font-size: 1.1875rem;
   }
+}
+
+/* The waiting card (frontend/queue-page.ts, Noir only): while your ticket
+   waits, the question and your side, with Open and Leave. */
+html[data-noir] .queue-wait {
+  margin-bottom: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--noir-ctrl);
+  border-radius: 10px;
+  background:
+    linear-gradient(var(--noir-acid) 0 0) 14px 0 / 16px 1px no-repeat,
+    var(--noir-panel);
+  background-origin: border-box;
+  -webkit-backdrop-filter: blur(16px) saturate(1.3);
+  backdrop-filter: blur(16px) saturate(1.3);
+}
+html[data-noir] .queue-wait-title {
+  margin: 0;
+  font-weight: 600;
+  line-height: 1.3;
+}
+html[data-noir] .queue-wait-meta {
+  margin: 4px 0 0;
+  color: var(--noir-muted);
+  font-family: var(--noir-mono);
+  font-size: 0.71875rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+html[data-noir] .queue-wait-keys {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+html[data-noir] .queue-wait-keys > .btn {
+  flex: 1 1 0;
+  min-height: 44px;
+}
+
+/* The card does what the header pill does, so the pill steps aside while
+   the card shows, as in the prototype. */
+html[data-noir] body:has(.queue-page[data-waiting]) .queue-pill {
+  display: none;
+}
+
+/* ---- A topic page's two sides --------------------------------------------
+   A Pit panel: each side a quiet panel with its words, and the side's key
+   with its mark (above), filled in the side's colour once you queue. */
+html[data-noir] .queue-card {
+  gap: 16px;
+  padding: 16px;
+  border: 1px solid var(--noir-line);
+  border-radius: 10px;
+  background:
+    linear-gradient(var(--noir-acid) 0 0) 14px 0 / 16px 1px no-repeat,
+    var(--noir-panel);
+  background-origin: border-box;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 18px 36px -26px rgba(0, 0, 0, 0.85);
+}
+html[data-noir] .queue-title {
+  font-family: var(--noir-display);
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.12;
+}
+html[data-noir] .queue-help {
+  color: var(--noir-muted);
+}
+html[data-noir] .queue-sides {
+  gap: 8px;
+}
+html[data-noir] .queue-side {
+  gap: 8px;
+  padding: 12px;
+  border-color: var(--noir-line);
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.34);
+}
+html[data-noir] .queue-side > .side-label {
+  margin-bottom: 4px;
+  font-family: var(--noir-body);
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+html[data-noir] .queue-side:has([aria-pressed="true"]) {
+  border-color: var(--noir-ctrl);
+  box-shadow: none;
+}
+html[data-noir] .queue-button {
+  --noir-cut: 9px;
+  min-height: 44px;
 }
 
 /* ---- The new-question sheet and Create's forms ---------------------------
@@ -488,27 +587,6 @@ html[data-noir] .queue-overlay {
   background: var(--noir-bg);
   font-family: var(--noir-body);
 }
-/* The script writes its capitals with U shown as V, for the Dydema face, and
-   beside each the real spelling for screen readers. Noir shows the real
-   spelling, as noir.css does for the pages' own headings. */
-html[data-noir]
-  .queue-overlay
-  :is(.qo-topic-side, .qo-head, .qo-who)
-  > [aria-hidden="true"] {
-  display: none;
-}
-html[data-noir]
-  .queue-overlay
-  :is(.qo-topic-side, .qo-head, .qo-who)
-  > .sr-only {
-  position: static;
-  width: auto;
-  height: auto;
-  margin: 0;
-  overflow: visible;
-  clip-path: none;
-  white-space: normal;
-}
 /* The lockup belongs to the page's top bar; the overlay opens with the
    topic, as on phones today. */
 html[data-noir] .qo-logo {
@@ -535,27 +613,22 @@ html[data-noir] .qo-hole-label {
   font-size: 0.71875rem;
   letter-spacing: 0.08em;
 }
-/* "In queue" is the one label with a U; it has no spoken twin (the time
-   carries the name), so its real spelling is written here. */
-html[data-noir] .queue-overlay.is-waiting .qo-hole-label {
-  font-size: 0;
-}
-html[data-noir] .queue-overlay.is-waiting .qo-hole-label::after {
-  content: "in queue";
-  font-size: 0.71875rem;
-}
-/* The headline: one line from 600 px, up to two on phones. */
+/* The headline: the overlay's sliding track, in Chakra Petch capitals. The
+   script writes each A as a V (.qo-la) that this turns upside down, as the
+   prototype draws its capitals; --qo-la-pivot is the letter's middle, which
+   the script measures from the font, so it sits on the line. */
 html[data-noir] .qo-head {
-  display: flex;
-  align-items: center;
-  justify-content: center;
   font-family: var(--noir-display);
   font-size: clamp(1.75rem, 1.2rem + 1.4vw, 2.1875rem);
   font-weight: 600;
-  line-height: 1.2;
+  letter-spacing: 0.02em;
 }
-html[data-noir] .qo-head > .sr-only {
-  white-space: nowrap;
+html[data-noir] .qo-la {
+  display: inline-block;
+  line-height: 0;
+  letter-spacing: 0;
+  transform: rotate(180deg);
+  transform-origin: 50% calc(var(--qo-la-pivot, -0.29) * 1em);
 }
 html[data-noir] .qo-body {
   min-height: calc(var(--qo-quote) * 1.32 * var(--qo-quote-lines) + 2.625rem);
@@ -656,10 +729,6 @@ html[data-noir] .qo-button:disabled {
   html[data-noir] .qo-head {
     font-size: clamp(1.5rem, 7.2vw, 1.71875rem);
   }
-  html[data-noir] .qo-head > .sr-only {
-    white-space: normal;
-    text-wrap: balance;
-  }
 }
 @media (max-width: 600px) and (max-height: 700px) {
   html[data-noir] .queue-overlay {
@@ -675,47 +744,6 @@ html[data-noir] .qo-button:disabled {
 @media (orientation: landscape) and (max-height: 520px) {
   html[data-noir] .queue-overlay {
     --qo-quote: 1.125rem;
-  }
-}
-/* The headline changes in place: it rises in again with each phase, where
-   the Dydema line slid up. One animation per phase, so a new phase starts a
-   new one. */
-@media (prefers-reduced-motion: no-preference) {
-  html[data-noir] .queue-overlay.is-waiting .qo-head > .sr-only {
-    animation: noir-pit-head-waiting 0.7s var(--ease-expo) both;
-  }
-  html[data-noir] .queue-overlay.is-match .qo-head > .sr-only {
-    animation: noir-pit-head-match 0.7s var(--ease-expo) both;
-  }
-  html[data-noir] .queue-overlay.is-entering .qo-head > .sr-only {
-    animation: noir-pit-head-entering 0.7s var(--ease-expo) both;
-  }
-  html[data-noir] .queue-overlay.is-closed .qo-head > .sr-only {
-    animation: noir-pit-head-closed 0.7s var(--ease-expo) both;
-  }
-}
-@keyframes noir-pit-head-waiting {
-  from {
-    opacity: 0;
-    transform: translateY(70%);
-  }
-}
-@keyframes noir-pit-head-match {
-  from {
-    opacity: 0;
-    transform: translateY(70%);
-  }
-}
-@keyframes noir-pit-head-entering {
-  from {
-    opacity: 0;
-    transform: translateY(70%);
-  }
-}
-@keyframes noir-pit-head-closed {
-  from {
-    opacity: 0;
-    transform: translateY(70%);
   }
 }
 
