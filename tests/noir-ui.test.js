@@ -148,6 +148,8 @@ const pages = chrome.map(([path]) => path);
 const relaid = new Set([
   // The landing (tests/noir-pages.test.js).
   "/",
+  // Home's search entry (tests/noir-home.test.js).
+  "/home",
 ]);
 
 // Home embeds the time it was rendered, so two renders are compared at one

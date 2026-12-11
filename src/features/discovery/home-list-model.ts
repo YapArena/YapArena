@@ -8,6 +8,7 @@
 import type { AvatarId } from "../identity/avatars.ts";
 import type { Fraction } from "../a4/fraction-types.ts";
 import type { PublicDebate } from "./public-types.ts";
+import type { TopicCategory } from "./topic-categories.ts";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -56,6 +57,8 @@ export interface HomeDebate {
   closesAt: string | null;
   /** A finished debate's latest revealed result, once the browser reads it. */
   result: HomeResult | null;
+  /** Its topic's category, only on the Noir home (Decision 0019). */
+  category?: TopicCategory;
 }
 
 export interface HomeListData {
@@ -64,6 +67,8 @@ export interface HomeListData {
   now: string;
   /** Whether the live queue is on, so GET /api/matchmaking/waiting exists. */
   matchmaking: boolean;
+  /** Set when the debates carry their category, for the category chips. */
+  categories?: true;
   live: HomeDebate[];
   soon: HomeDebate[];
   replays: HomeDebate[];
@@ -96,7 +101,9 @@ function homeDebate(
   debate: PublicDebate,
   kind: HomeKind,
   avatarUrl?: (id: AvatarId) => string,
+  categories?: ReadonlyMap<string, TopicCategory>,
 ): HomeDebate {
+  const category = categories?.get(debate.topic.slug);
   const { speakerA, speakerB, topic } = debate;
   const endedAt = debate.liveEndedAt
     ? new Date(debate.liveEndedAt).toISOString()
@@ -129,6 +136,7 @@ function homeDebate(
           ).toISOString()
         : null,
     result: null,
+    ...(category ? { category } : {}),
   };
 }
 
@@ -150,7 +158,13 @@ export function homeList(
   {
     matchmaking = false,
     avatarUrl,
-  }: { matchmaking?: boolean; avatarUrl?: (id: AvatarId) => string } = {},
+    categories,
+  }: {
+    matchmaking?: boolean;
+    avatarUrl?: (id: AvatarId) => string;
+    /** Each topic's category by slug; given only for the Noir home. */
+    categories?: ReadonlyMap<string, TopicCategory>;
+  } = {},
 ): HomeListData {
   const at = now.getTime();
   const time = (value: Date | null) =>
@@ -184,19 +198,20 @@ export function homeList(
     available: true,
     now: now.toISOString(),
     matchmaking,
+    ...(categories ? { categories: true as const } : {}),
     live: sources.live
       .filter((debate) => debate.status === "live")
       .slice(0, LIST_LIMIT)
-      .map((debate) => homeDebate(debate, "live", avatarUrl)),
+      .map((debate) => homeDebate(debate, "live", avatarUrl, categories)),
     soon: soon
       .slice(0, LIST_LIMIT)
-      .map((debate) => homeDebate(debate, "soon", avatarUrl)),
+      .map((debate) => homeDebate(debate, "soon", avatarUrl, categories)),
     replays: replays
       .slice(0, REPLAY_LIMIT)
-      .map((debate) => homeDebate(debate, "replay", avatarUrl)),
+      .map((debate) => homeDebate(debate, "replay", avatarUrl, categories)),
     finished: finished
       .slice(0, FINISHED_LIMIT)
-      .map((debate) => homeDebate(debate, "finished", avatarUrl)),
+      .map((debate) => homeDebate(debate, "finished", avatarUrl, categories)),
   };
 }
 
@@ -380,7 +395,7 @@ export interface HomeView {
   quiet: boolean;
   sections: HomeSection[];
   /** The filter's own empty note, when it shows nothing. */
-  empty: "soon" | "replays" | null;
+  empty: "soon" | "replays" | "category" | null;
   counts: { soon: number; replays: number };
 }
 
@@ -527,3 +542,42 @@ export const waitingText = (count: number, label: string) =>
 /** "Turn 6: 58% said yes", in the site's words for a turn's result. */
 export const resultText = (result: HomeResult) =>
   `Turn ${result.turn}: ${result.yes}% said yes`;
+
+/**
+ * The list for one category chip (the Noir home, Decision 0019): All's view
+ * of the debates in that category, from the data the page already holds. The
+ * people waiting in the queue are left out, as their topics come without a
+ * category. The other chips keep counting everything.
+ */
+export function homeCategoryView(
+  data: HomeListData,
+  follows: ReadonlySet<string>,
+  category: TopicCategory,
+): HomeView {
+  const only = (debates: HomeDebate[]) =>
+    debates.filter((debate) => debate.category === category);
+  const part = {
+    ...data,
+    live: only(data.live),
+    soon: only(data.soon),
+    replays: only(data.replays),
+    finished: only(data.finished),
+  };
+  const counts = homeView(data, follows, []).counts;
+  const some =
+    part.live.length +
+    part.soon.length +
+    part.replays.length +
+    part.finished.length;
+  if (!some)
+    return {
+      filter: "all",
+      top: null,
+      topRows: [],
+      quiet: false,
+      sections: [],
+      empty: "category",
+      counts,
+    };
+  return { ...homeView(part, follows, []), counts };
+}

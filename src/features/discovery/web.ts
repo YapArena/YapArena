@@ -174,6 +174,13 @@ function listPath(
   return `${base}${base.includes("?") ? "&" : "?"}${parameters}`;
 }
 
+// Home's search under the Noir identity (Decision 0019), whose tabs have no
+// Explore: the header's own form (GET /debates?q=), on the kit's field, so a
+// search from Home lands on Explore's debates. The wording is the prototype's.
+// Enter sends it; the hidden button names the action for assistive technology
+// and is not a keyboard stop, so no focus lands where nothing shows.
+const homeSearch = html`<form class="home-search" action="/debates" method="get" role="search"><label class="sr-only" for="home-search">Search questions</label><div class="search-pill">${searchIcon}<input class="input" id="home-search" type="search" name="q" maxlength="80" placeholder="Search every question…" enterkeyhint="search"></div><button type="submit" class="sr-only" tabindex="-1">Search</button></form>`;
+
 // /home as a list of debates (first-run plan PR 6, docs/site-design.md#home).
 // The server shows what every reader sees; frontend/home-list.ts adds the
 // reader's followed topics, who is waiting and each debate's results.
@@ -181,12 +188,13 @@ export function renderHome(
   origin: string,
   data: HomeListData = emptyHomeList(new Date()),
   emailFirst = false,
+  noir = false,
 ) {
   return layout(
     "Where ideas move",
     "Follow an idea. Hear both sides. Take a position.",
     `${origin}/home`,
-    html`${homeListMarkup(data, homeView(data, new Set(), []))}${data.available ? html`<script type="module" src="${asset("home-list.js")}"></script>` : ""}`,
+    html`${homeListMarkup(data, homeView(data, new Set(), []), noir ? homeSearch : "")}${data.available ? html`<script type="module" src="${asset("home-list.js")}"></script>` : ""}`,
     shareMetadata({
       origin,
       title: "YAP Arena",

@@ -197,6 +197,24 @@ export function createDiscoveryRepository(database: Pick<Pool, "query">) {
       return page(result.rows, limit, offset);
     },
 
+    // The category of each published topic named, by slug: one read for the
+    // category chips on the Noir home (Decision 0019).
+    async listTopicCategories(
+      slugs: readonly string[],
+    ): Promise<Map<string, TopicCategory>> {
+      if (!slugs.length) return new Map();
+      const result = await database.query<{
+        slug: string;
+        category: TopicCategory;
+      }>(
+        `SELECT slug, category
+         FROM topics
+         WHERE slug = ANY($1::text[]) AND publication_state = 'published'`,
+        [[...new Set(slugs)]],
+      );
+      return new Map(result.rows.map((row) => [row.slug, row.category]));
+    },
+
     async getTopic(slug: string): Promise<PublicTopic | null> {
       const result = await database.query<TopicRow>(
         `SELECT ${topicColumns}

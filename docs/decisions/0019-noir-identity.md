@@ -96,10 +96,10 @@ Built in pull request 2 (`src/features/discovery/noir-chrome.ts`, `public/noir-c
 - **Lockup.** The ring and the wordmark, one inline drawing each, replace the logo image in the
   header's home link, with the same accessible name.
 - **Destinations.** Home (`/home`), Live (`/live`), Call out (`/match`, the app's Create page),
-  Pit (`/queue`), Stash (`/coins`) and Me (`/account`). Explore has no tab: the prototype puts
-  search on Home, which pull request 7 builds. Until then `/debates` and `/topics` are reached
-  from the header's search (600 px and wider), Home's link to every debate and the footer's Topics
-  link.
+  Pit (`/queue`), Stash (`/coins`) and Me (`/account`). Explore has no tab: as in the prototype, Home
+  carries the search, which leads to `/debates`. `/debates` and `/topics` are also reached from
+  the header's search on other pages (600 px and wider), Home's link to every debate and the
+  footer's Topics link.
 - **Layouts**, on the app's breakpoints. Under 600 px: the top bar, and five tabs along the bottom
   (the balance in the top bar stands in for Stash). From 600 px: a 68 px rail of the same tabs
   down the left, as the prototype shows a phone on its side. From 1200 px: a 248 px column under a
@@ -224,10 +224,70 @@ Left out, and why:
   see the open points.
 - The page shown after a server error is sent without the page sender (`handleError` in
   `src/app.ts`), so it keeps the current look whatever the switch says.
-- The invalid-link page names `/debates` as its canonical page, so it takes `noir-home.css` and
-  the kit, not the error rules in `noir-pages.css`.
 - The landing's script still asks the browser for the Dydema headline font, which Noir does not
   show: one unused request, removable only in `frontend/landing.ts`.
+
+## Home, Live and Explore
+
+Built in pull request 7 (`public/noir-home.css`, `src/features/discovery/home-list-view.ts`;
+`tests/noir-home.test.js`). It covers `/home`, `/live`, `/debates`, `/topics` and `/topics/:slug`.
+The reference is the prototype's Home ("The Tape"); the prototype has no Live list, Explore or topic
+page, so those take the same parts.
+
+Home is drawn by the server and again by `frontend/home-list.ts` from one shared view. Under Noir
+both draw it with a `noir` flag (the browser reads the page's `data-noir` mark), so Home's markup
+and words can follow the prototype while every key, section, heading and countdown the script and
+the tests rely on stays. Live, Explore and the topic pages change in their stylesheet only.
+
+- **Search on Home.** Home opens on the prototype's search field. It is the app's own form
+  (`GET /debates?q=`, the address the header's search and Explore's use), so a search from Home
+  lands on Explore's debates. From 600 px the top bar's search is not shown on Home, where it
+  would be the same form twice; it stays on every other page. The field is left out when the list
+  cannot be loaded.
+- **No intro.** The line "Live video debates. Say whether you agree…" is not shown: the prototype
+  has none. Its markup stays, hidden, for the script that closes it.
+- **Chips.** One line that scrolls, closed by a hairline: the app's own filters (All, Soon, On
+  tape), then the prototype's category chips, every topic category in the founder's order (the
+  list `/topics` shows, so "Other" is there too). One chip is chosen at a time. A category shows
+  All's list for that category alone, and choosing it again goes back to All; one with nothing
+  reads "Dead air. Nothing matches." The filter runs in the browser on the data the page already
+  holds, with no new request. For it, the Noir home reads each listed topic's category in one more
+  database read (`listTopicCategories`, no migration), and carries it in the page's data; if that
+  read fails the page shows without the category chips. The people waiting in the queue are not
+  listed under a category: their topics come without one. The prototype's arrows at the ends of
+  the row are not built (they need a script).
+- **Live cards.** Every live debate is the prototype's card: two halves, each filled by that
+  side's avatar, large and pixelated, with the speaker's name and side arrow (up for side A, down
+  for side B) at the bottom; the Live tag top left; then the question, and its topic when that is
+  not the question again. The card is the link and has no key, and no label is printed above the
+  cards (the heading stays for a screen reader). On phones the cards are one line that scrolls
+  sideways and snaps, and settles on the card the keyboard is on; on a computer they sit two to a
+  row. **Not on the card:** the
+  percentage, the bar, "watching", the window and its clock, and who is speaking. Home's live data
+  has no share, count, window or speaker, and nothing is shown in their place.
+- **Rows.** Everything else is a flat row divided by hairlines: the question (two lines at most),
+  who is debating on one line that shortens, and a figure at the right. A finished debate's figure
+  is the share who said yes in its latest revealed window, in the display face; a debate starting
+  soon keeps its countdown; a replay still taking answers keeps its Answer key. A top debate that
+  is not live is the first row under its title, not a card. No sparkline: there is no series.
+- **Words**, where the prototype names the same thing: a replay is "on tape" (the chip, the
+  section titles "On tape, answers open" and "On tape", "Nothing on tape yet."), a turn is a
+  "window", a live card reads "Step into the room" and a finished row "Roll the tape" to a screen
+  reader, and nothing live is "Dead air. Nothing live right now." Answer, Argue for and Argue
+  against, "Starting soon", "Someone's waiting" and the countdowns are the app's: the prototype has
+  no word for them.
+- **Width.** Home fills the content area, as the prototype's does; the search is 560 px wide on a
+  computer. The call panel at the right is not built: Home has no answer controls.
+- **Cards on Live, Explore and a topic page.** A debate is the prototype's live card: the picture,
+  the question, then mono lines for the topic and both speakers. A topic is the kit's panel. The
+  live tag is white; orange stays the mic's.
+- **Empty and error states** are plain words on the ground, with no dashed box and no emblem.
+- **Controls.** Debates/Topics, the chart's range and Follow are squared keys; the chosen one is
+  ringed in white. The side you queued for on a topic page is the white cut-corner key.
+- **Breakpoints** are the app's, 600 px and 1200 px.
+
+Not built: the search bar that slides away on scroll (it needs a script), video inside Home's
+cards (Home has no media), and "calls riding".
 
 ## Tokens
 
@@ -254,8 +314,9 @@ are given Noir's values in the same file. `--panel`, `--raised`, `--line` and `-
 get the opaque colours that Noir's translucent whites make over its ground (`#141415`, `#1e1e1f`,
 `#282829`, `#69696a`), because menus, banners and sheets paint themselves with those tokens and
 must stay solid. Noir's glass is applied by class. The five visit colours become white and greys.
-`--warning` keeps its current value until the room and queue pull requests decide what replaces
-it: under decision 1 orange belongs to the mic alone.
+`--warning` keeps its current value site-wide. The debate room and the queue overlay set it to
+Noir's red on their own parts, and the room's mic parts to the mic's orange: under decision 1
+orange belongs to the mic alone.
 
 ## Type and fonts
 

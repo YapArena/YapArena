@@ -4,6 +4,7 @@
 // debate's turn windows, then renders the feed again, once. It also runs the
 // chips, the countdowns and the closable intro.
 import {
+  homeCategoryView,
   homeView,
   homeFilters,
   closesText,
@@ -18,6 +19,10 @@ import {
   filterLabel,
   homeFeedMarkup,
 } from "../src/features/discovery/home-list-view.ts";
+import {
+  isTopicCategory,
+  type TopicCategory,
+} from "../src/features/discovery/topic-categories.ts";
 import type { CollectionPage, FollowEntry } from "./account-types.js";
 // session-coordination.js creates the page's session store (window.yapSession,
 // frontend/lib/session.ts) before this module runs. It is read from there:
@@ -70,18 +75,39 @@ if (root && template) {
   let follows = new Set<string>();
   let waiting: WaitingTopic[] = [];
   let filter: HomeFilter = "all";
+  // The Noir identity (Decision 0019) marks the page; the feed is then drawn
+  // as the server drew it, in the prototype's parts and words.
+  const noir = document.documentElement.hasAttribute("data-noir");
+  // Its category chips, which only that page has. One chip is chosen across
+  // both sets: a category shows All's list for that category alone.
+  const categoryChips = [
+    ...root.querySelectorAll<HTMLButtonElement>("[data-home-category]"),
+  ];
+  let category: TopicCategory | null = null;
 
   function render() {
-    const view = homeView(data, follows, waiting, filter);
+    const view = category
+      ? homeCategoryView(data, follows, category)
+      : homeView(data, follows, waiting, filter);
     const focused =
       document.activeElement?.closest<HTMLElement>("[data-home-key]")?.dataset
         .homeKey;
-    feed.innerHTML = homeFeedMarkup(view, now(), data.matchmaking).toString();
+    feed.innerHTML = homeFeedMarkup(
+      view,
+      now(),
+      data.matchmaking,
+      noir,
+    ).toString();
     for (const chip of chips) {
       const name = chip.dataset.homeFilter as HomeFilter;
-      chip.textContent = filterLabel(name, view);
-      chip.setAttribute("aria-pressed", String(name === filter));
+      chip.textContent = filterLabel(name, view, noir);
+      chip.setAttribute("aria-pressed", String(!category && name === filter));
     }
+    for (const chip of categoryChips)
+      chip.setAttribute(
+        "aria-pressed",
+        String(chip.dataset.homeCategory === category),
+      );
     if (focused)
       feed
         .querySelector<HTMLElement>(`[data-home-key="${CSS.escape(focused)}"]`)
@@ -154,13 +180,25 @@ if (root && template) {
     });
 
   root.addEventListener("click", (event) => {
-    const chip = (event.target as Element).closest<HTMLButtonElement>(
-      "[data-home-filter]",
-    );
+    const target = event.target as Element;
+    const picked = target.closest<HTMLButtonElement>("[data-home-category]");
+    if (picked) {
+      const name = picked.dataset.homeCategory;
+      if (!isTopicCategory(name)) return;
+      // Choosing the chosen category again goes back to All, as the
+      // prototype's chips do.
+      category = name === category ? null : name;
+      filter = "all";
+      render();
+      status.textContent = `Showing ${(category ? picked : chips[0]!).textContent}.`;
+      return;
+    }
+    const chip = target.closest<HTMLButtonElement>("[data-home-filter]");
     if (!chip) return;
     const next = chip.dataset.homeFilter as HomeFilter;
-    if (!homeFilters.includes(next) || next === filter) return;
+    if (!homeFilters.includes(next) || (next === filter && !category)) return;
     filter = next;
+    category = null;
     render();
     status.textContent = `Showing ${chip.textContent}.`;
   });
