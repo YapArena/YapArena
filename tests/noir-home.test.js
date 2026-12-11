@@ -1121,11 +1121,23 @@ describe("the Home, Live and Explore stylesheet", () => {
     const widths = new Set(
       [...rules.matchAll(/@media \(([^)]+)\)/g)].map(([, query]) => query),
     );
+    // The app's three widths, and the one query motion lives under.
     assert.deepEqual([...widths].sort(), [
       "max-width: 599px",
       "min-width: 1200px",
       "min-width: 600px",
+      "prefers-reduced-motion: no-preference",
     ]);
+    // Motion only without reduced motion: the bar's easing and nothing else.
+    const outsideMotion = rules.replace(
+      /@media \(prefers-reduced-motion: no-preference\) \{[^}]*\{[^}]*\}\s*\}/g,
+      "",
+    );
+    assert.doesNotMatch(outsideMotion, /transition|animation/);
+    const motion = rules.match(
+      /@media \(prefers-reduced-motion: no-preference\) \{([^}]*\{[^}]*\})\s*\}/,
+    )[1];
+    assert.match(motion, /\.home-bar-yes, \.home-bar-no/);
     // Before any media query: the phone's rule.
     const phone = rules.slice(0, rules.indexOf("@media (min-width: 600px)"));
     const field = phone.match(
