@@ -112,7 +112,7 @@ const processors = table(
         "Carries live video and audio, records debates and runs our transcription agent.",
       ),
       cell(
-        "Debaters’ video and audio with an internal account number (not your name or email), live captions, and viewers’ connection details such as IP address.",
+        "Debaters’ video and audio with an internal account number (not your name or email), live captions, and viewers’ connection details such as IP address. It also carries the video and voice of a viewer who borrows the mic, and recordings include them.",
       ),
       cell("United States"),
     ],
