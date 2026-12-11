@@ -35,6 +35,13 @@ if (arena) {
     A: panel?.dataset.speakerA ?? "Speaker A",
     B: panel?.dataset.speakerB ?? "Speaker B",
   };
+  // Decision 0019: under Noir, a computer's room is the prototype's. The
+  // stage fills the window under the header, chat is the panel's first tab
+  // and the answer bar is the Call key's popover over the stage. Without
+  // the switch, nothing below takes a Noir branch.
+  const noir = document.documentElement.hasAttribute("data-noir");
+  const noirRoom = matchMedia("(min-width: 960px) and (min-height: 500px)");
+  const noirStage = () => noir && noirRoom.matches;
 
   // The visit's five landing colours, for chat author names (and the turn
   // clock's ember). The header paints with the same set (frontend/lib/visit-colors.ts).
@@ -169,12 +176,72 @@ if (arena) {
   // (frontend/watch-screen.ts says when).
   const watchChat = arena.querySelector<HTMLElement>("[data-watch-chat]");
   let watching = false;
-  const inPanel = () => (narrow.matches || !roomy) && !watching;
+  const inPanel = () => (noirStage() || narrow.matches || !roomy) && !watching;
   if (tablist && insight) {
     const tabs = [
       ...tablist.querySelectorAll<HTMLButtonElement>('[role="tab"]'),
     ];
     const chatTab = tabs.find((tab) => tab.id === "arena-tab-chat");
+    // Under Noir on a computer the tabs take the prototype's order: Chat,
+    // then the outline and the mic, then Results and About. A replay's
+    // results, under the stage elsewhere, join the panel as a tab of their
+    // own. Arrow keys follow the order shown.
+    const chatTabNext = chatTab?.nextElementSibling ?? null;
+    const replayResults = noir
+      ? arena.querySelector<HTMLElement>(".arena-watch > #arena-results")
+      : null;
+    const resultsHome = replayResults
+      ? {
+          parent: replayResults.parentElement!,
+          next: replayResults.nextElementSibling,
+        }
+      : null;
+    const insightLabel = insight.getAttribute("aria-label");
+    let resultsTab: HTMLButtonElement | null = null;
+    function arrange() {
+      const stage = noirStage();
+      if (chatTab) {
+        if (stage) tablist!.prepend(chatTab);
+        else if (chatTab.nextElementSibling !== chatTabNext)
+          tablist!.insertBefore(chatTab, chatTabNext);
+      }
+      if (replayResults && resultsHome) {
+        if (stage && !resultsTab) {
+          resultsTab = document.createElement("button");
+          resultsTab.type = "button";
+          resultsTab.id = "arena-tab-results";
+          resultsTab.setAttribute("role", "tab");
+          resultsTab.setAttribute("aria-controls", replayResults.id);
+          resultsTab.setAttribute("aria-selected", "false");
+          resultsTab.tabIndex = -1;
+          resultsTab.textContent = "Results";
+          tablist!.insertBefore(
+            resultsTab,
+            tablist!.querySelector("#arena-tab-about"),
+          );
+          tabs.push(resultsTab);
+          insight!.insertBefore(
+            replayResults,
+            insight!.querySelector("#arena-about"),
+          );
+          replayResults.tabIndex = 0;
+          insight!.setAttribute("aria-label", "AI outline, results and about");
+        } else if (!stage && resultsTab) {
+          tabs.splice(tabs.indexOf(resultsTab), 1);
+          resultsTab.remove();
+          resultsTab = null;
+          resultsHome.parent.insertBefore(replayResults, resultsHome.next);
+          replayResults.removeAttribute("tabindex");
+          replayResults.removeAttribute("role");
+          if (insightLabel) insight!.setAttribute("aria-label", insightLabel);
+        }
+      }
+      tabs.sort((a, b) =>
+        a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING
+          ? -1
+          : 1,
+      );
+    }
     const unseenLabel =
       tablist.querySelector<HTMLElement>("[data-chat-unseen]");
     const messages = arena.querySelector<HTMLElement>(
@@ -285,7 +352,46 @@ if (arena) {
         roomy = next;
         sync();
       }).observe(surface);
+    if (noir) {
+      arrange();
+      // The prototype's room opens on Chat.
+      if (noirStage() && chatTab)
+        for (const tab of tabs)
+          tab.setAttribute("aria-selected", String(tab === chatTab));
+      noirRoom.addEventListener("change", () => {
+        arrange();
+        sync();
+      });
+    }
     sync();
+  }
+
+  // Under Noir on a computer the stage's top left reads as the prototype's:
+  // the live line, the question, then the argument being made now. The
+  // live line and the now-line (the scoreboard's, hidden on computers) move
+  // into the question's corner while the room is the prototype's, and back.
+  const topic = surface?.querySelector<HTMLElement>(".arena-video-topic");
+  if (noir && topic) {
+    const parts = [
+      surface!.querySelector<HTMLElement>(":scope > .arena-video-status"),
+      arena.querySelector<HTMLElement>("[data-outline-now]"),
+    ].flatMap((part) =>
+      part
+        ? [{ part, parent: part.parentElement!, next: part.nextSibling }]
+        : [],
+    );
+    const placeTopic = () => {
+      for (const { part, parent, next } of parts) {
+        if (noirRoom.matches) {
+          if (part.parentElement === topic) continue;
+          if (part.matches(".arena-video-status")) topic.prepend(part);
+          else topic.append(part);
+        } else if (part.parentElement !== parent)
+          parent.insertBefore(part, next);
+      }
+    };
+    noirRoom.addEventListener("change", placeTopic);
+    placeTopic();
   }
 
   // Computers (founder, 2026-11-25): the answer bar sits right under the
@@ -388,6 +494,129 @@ if (arena) {
     phone.addEventListener("change", () => {
       if (!phone.matches) delete panel.dataset.sheet;
     });
+  }
+
+  // Under Noir on a computer the answer bar is the prototype's Call key at
+  // the stage's bottom right, with the turn's window clock under it. The
+  // key opens the same panel, moved into a popover over the stage; Escape
+  // or a click elsewhere closes it and gives the key its focus back. The
+  // key shows only while the panel does: a debate that takes no answers
+  // shows none.
+  if (noir && panel && surface) {
+    const home = { parent: panel.parentElement!, next: panel.nextSibling };
+    const group = document.createElement("div");
+    group.className = "noir-call";
+    group.hidden = true;
+    const key = document.createElement("button");
+    key.type = "button";
+    key.className = "noir-call-key";
+    key.textContent = "Call";
+    key.setAttribute("aria-label", "Make your call");
+    key.setAttribute("aria-expanded", "false");
+    key.setAttribute("aria-controls", "noir-call-pop");
+    const pop = document.createElement("div");
+    pop.className = "noir-call-pop";
+    pop.id = "noir-call-pop";
+    pop.tabIndex = -1;
+    pop.hidden = true;
+    const time = document.createElement("span");
+    time.className = "noir-call-clock";
+    time.setAttribute("aria-hidden", "true");
+    group.append(key, pop, time);
+
+    const open = () => {
+      pop.hidden = false;
+      key.setAttribute("aria-expanded", "true");
+      const first = [
+        ...pop.querySelectorAll<HTMLElement>(
+          "button:not(:disabled), input:not(:disabled), a[href]",
+        ),
+      ].find((node) => node.getClientRects().length > 0);
+      (first ?? pop).focus();
+    };
+    const close = (refocus: boolean) => {
+      if (pop.hidden) return;
+      pop.hidden = true;
+      key.setAttribute("aria-expanded", "false");
+      if (refocus) key.focus();
+    };
+    key.addEventListener("click", () => {
+      if (pop.hidden) open();
+      else close(true);
+    });
+    group.addEventListener("keydown", (event) => {
+      if (
+        event.key !== "Escape" ||
+        pop.hidden ||
+        panel.querySelector("dialog[open]")
+      )
+        return;
+      // Before the enlarged video's own Escape.
+      event.preventDefault();
+      event.stopPropagation();
+      close(true);
+    });
+    group.addEventListener("focusout", (event) => {
+      const next = event.relatedTarget;
+      if (next instanceof Node && !group.contains(next)) close(false);
+    });
+    document.addEventListener("click", (event) => {
+      if (pop.hidden || event.composedPath().includes(group)) return;
+      const active = document.activeElement;
+      close(!active || active === document.body || pop.contains(active));
+    });
+
+    const shown = () => !panel.hidden && !panel.hasAttribute("data-closed");
+    const show = () => {
+      group.hidden = !shown();
+      if (group.hidden) close(false);
+    };
+    new MutationObserver(show).observe(panel, {
+      attributes: true,
+      attributeFilter: ["hidden", "data-closed"],
+    });
+    // The window's clock, as the panel's own turn clock reads it.
+    const turnClock = panel.querySelector<HTMLElement>("[data-stake-clock]");
+    if (turnClock) {
+      const tick = () => {
+        if (time.textContent !== turnClock.textContent)
+          time.textContent = turnClock.textContent;
+        time.toggleAttribute(
+          "data-ending",
+          turnClock.classList.contains("is-ending"),
+        );
+      };
+      new MutationObserver(tick).observe(turnClock, {
+        childList: true,
+        characterData: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ["class"],
+      });
+      tick();
+    }
+    const place = () => {
+      // A control keeps the focus across the move, or hands it to the key
+      // when the popover it moves into is closed.
+      const active = document.activeElement;
+      const focused =
+        active instanceof HTMLElement && panel.contains(active) ? active : null;
+      if (noirRoom.matches) {
+        if (group.parentElement !== surface) surface.append(group);
+        if (panel.parentElement !== pop) pop.append(panel);
+      } else if (group.isConnected) {
+        close(false);
+        home.parent.insertBefore(panel, home.next);
+        group.remove();
+      }
+      if (focused && document.activeElement !== focused)
+        (focused.getClientRects().length ? focused : key).focus({
+          preventScroll: true,
+        });
+    };
+    noirRoom.addEventListener("change", place);
+    place();
+    show();
   }
 
   // The chat's "⋯" menu closes on Escape or a click elsewhere.
