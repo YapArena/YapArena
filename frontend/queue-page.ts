@@ -189,9 +189,55 @@ function createWaitCard() {
     window.dispatchEvent(new Event("yap:queue-leave")),
   );
   keys.append(open, leave);
-  card.append(copy, keys);
+  const emblem = createWaitEmblem();
+  // The row holds the layout so the card itself only ever shows or hides.
+  const row = document.createElement("div");
+  row.className = "queue-wait-row";
+  row.append(emblem.stage, copy, keys);
+  card.append(row);
   page.prepend(card);
-  return { page, card, title, meta };
+  return { page, card, title, meta, emblem };
+}
+
+// The card's emblem is the landing's living emblem (frontend/pixel-emblem.ts),
+// started the first time the card shows and resting while it is hidden; it
+// rests with reduced motion, and the still image stays if it cannot load.
+function createWaitEmblem() {
+  const stage = document.createElement("div");
+  stage.className = "living-emblem queue-wait-emblem";
+  stage.setAttribute("aria-hidden", "true");
+  const canvas = (name: string) => {
+    const element = document.createElement("canvas");
+    element.className = name;
+    return element;
+  };
+  const aura = canvas("aura");
+  const bloom = canvas("bloom");
+  const cores = canvas("cores");
+  const logo = document.createElement("img");
+  logo.src = "/assets/landing/yaparena-emblem.png";
+  logo.width = 2048;
+  logo.height = 1715;
+  logo.alt = "";
+  stage.append(aura, logo, bloom, cores);
+  let living: { setActive(value: boolean): void } | null = null;
+  let starting = false;
+  let shown = false;
+  return {
+    stage,
+    show(value: boolean) {
+      shown = value;
+      if (living) return living.setActive(value);
+      if (!value || starting) return;
+      starting = true;
+      void import("./pixel-emblem.js")
+        .then(({ createLivingEmblem }) => {
+          living = createLivingEmblem(stage, { logo, cores, bloom, aura });
+          living.setActive(shown);
+        })
+        .catch(() => {});
+    },
+  };
 }
 
 function sideKey(slug: string, side: Side) {
@@ -212,6 +258,7 @@ function renderWaitCard() {
     const hadFocus = waitCard.card.contains(document.activeElement);
     waitCard.card.hidden = true;
     delete waitCard.page.dataset.waiting;
+    waitCard.emblem.show(false);
     if (hadFocus && waitingFor)
       sideKey(waitingFor.slug, waitingFor.side)?.focus();
     waitingFor = null;
@@ -224,6 +271,7 @@ function renderWaitCard() {
     waitCard.meta.textContent = view.meta;
   waitCard.card.hidden = false;
   waitCard.page.dataset.waiting = "";
+  waitCard.emblem.show(true);
 }
 window.addEventListener("yap:queue-note", (event) => {
   if (note) note.textContent = event.detail;

@@ -154,7 +154,7 @@ describe("the Pit's Noir stylesheet", () => {
 
   it("shows nothing a page hides", () => {
     // No rule selects on the hidden attribute, and the only rules that give
-    // an element a display are for two the scripts never hide.
+    // an element a display are for ones the scripts never hide.
     const shown = [];
     for (const [list, body] of all) {
       assert.ok(!/\[hidden/.test(list), list);
@@ -163,6 +163,7 @@ describe("the Pit's Noir stylesheet", () => {
       if (display && display[1] !== "none") shown.push(list);
     }
     assert.deepEqual(shown, [
+      "html[data-noir] .queue-wait-row",
       "html[data-noir] .queue-wait-keys",
       "html[data-noir] .match-dialog-actions",
       "html[data-noir] .qo-la",

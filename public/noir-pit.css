@@ -205,6 +205,19 @@ html[data-noir] .queue-wait {
   -webkit-backdrop-filter: blur(16px) saturate(1.3);
   backdrop-filter: blur(16px) saturate(1.3);
 }
+html[data-noir] .queue-wait-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+html[data-noir] .queue-wait-emblem {
+  flex: none;
+  width: 74px;
+}
+html[data-noir] .queue-wait-copy {
+  flex: 1 1 auto;
+  min-width: 0;
+}
 html[data-noir] .queue-wait-title {
   margin: 0;
   font-weight: 600;
@@ -220,12 +233,20 @@ html[data-noir] .queue-wait-meta {
 }
 html[data-noir] .queue-wait-keys {
   display: flex;
-  gap: 8px;
-  margin-top: 12px;
+  flex: none;
+  flex-direction: column;
+  gap: 6px;
 }
 html[data-noir] .queue-wait-keys > .btn {
-  flex: 1 1 0;
   min-height: 44px;
+}
+@media (min-width: 1200px) {
+  html[data-noir] .queue-wait {
+    max-width: 680px;
+  }
+  html[data-noir] .queue-wait-keys {
+    flex-direction: row;
+  }
 }
 
 /* The card does what the header pill does, so the pill steps aside while

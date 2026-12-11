@@ -305,8 +305,9 @@ scripts take today's paths.
 - **The waiting card.** While your ticket waits, the Pit shows the prototype's card: "Looking for
   someone to argue No", the question and your side, and Open and Leave. They do what the header
   pill's link and Leave do (two page events that `frontend/matchmaking.ts` answers with the pill's
-  own code), so the pill steps aside on the Pit while the card shows. The prototype's flickering
-  emblem in the card is left out.
+  own code), so the pill steps aside on the Pit while the card shows. The card carries the landing's
+  living emblem, as the prototype's does, resting while the card is hidden and under reduced
+  motion.
 - **A topic page's two sides** are a Pit panel, with the same marked keys filled in the side's
   colour once you queue. Their words stay "Queue for this side".
 - **Call out (`/match`) and the new-question sheet.** The app's forms, field for field, as the
