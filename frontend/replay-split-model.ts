@@ -76,12 +76,23 @@ export const SIDES_COMPOSITE: CompositeLayout = {
 };
 
 /**
+ * Whether a recording was made with YapArena's own egress page: "sides-v1",
+ * or "sides-seam-v1", whose halves part for the asker's seat while a viewer
+ * holds the mic (Decision 0019). Outside those exchanges the two are alike.
+ * The halves are cut at the middle even while the seat shows, so in an
+ * upright phone's two boxes the asker's picture is split between them.
+ */
+function sidesLayout(layout: string | undefined) {
+  return layout === "sides-v1" || layout === "sides-seam-v1";
+}
+
+/**
  * The geometry for a recording's composite layout, as the replay grant names
- * it (`video.dataset.replayLayout`): "sides-v1", or LiveKit's grid for
+ * it (`video.dataset.replayLayout`): YapArena's halves, or LiveKit's grid for
  * "livekit-grid", older recordings and anything unknown.
  */
 export function compositeFor(layout: string | undefined): CompositeLayout {
-  return layout === "sides-v1" ? SIDES_COMPOSITE : REPLAY_COMPOSITE;
+  return sidesLayout(layout) ? SIDES_COMPOSITE : REPLAY_COMPOSITE;
 }
 
 /**
@@ -99,7 +110,7 @@ export function replayWatchMode(input: {
 }): "split" | "sides" | "whole" | null {
   if (!input.open) return null;
   if (input.orientation === "vertical") return "split";
-  return input.layout === "sides-v1" ? "sides" : "whole";
+  return sidesLayout(input.layout) ? "sides" : "whole";
 }
 
 /**

@@ -34,6 +34,8 @@ describe("the full screen's top pill on a replay", () => {
 describe("a recording's layout", () => {
   it("is exact halves for YapArena's own egress page", () => {
     assert.equal(compositeFor("sides-v1"), SIDES_COMPOSITE);
+    // The seam layout's halves are the same outside the asker's exchanges.
+    assert.equal(compositeFor("sides-seam-v1"), SIDES_COMPOSITE);
     const { A, B } = sideSources({ width: 1280, height: 720 }, SIDES_COMPOSITE);
     // 640 × 720 each, 1 px in from every edge so the seam never bleeds.
     assert.deepEqual(A, { x: 1, y: 1, width: 638, height: 718 });
@@ -54,6 +56,8 @@ describe("a recording's layout", () => {
     assert.equal(mode(true, "vertical", undefined), "split");
     assert.equal(mode(true, "vertical", "sides-v1"), "split");
     assert.equal(mode(true, "horizontal", "sides-v1"), "sides");
+    assert.equal(mode(true, "horizontal", "sides-seam-v1"), "sides");
+    assert.equal(mode(true, "vertical", "sides-seam-v1"), "split");
     assert.equal(mode(true, "horizontal", "livekit-grid"), "whole");
     assert.equal(mode(true, "horizontal", undefined), "whole");
   });

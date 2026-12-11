@@ -258,8 +258,13 @@ describe("the Noir switch", () => {
 
   it("links the shared stylesheets, then the one for the page's part", () => {
     const shared = ["noir.css", "noir-chrome.css", "noir-pit.css"];
+    // The debate room takes the seam's sheet after its own (decision 4).
+    assert.deepEqual(noirStylesheets("/debates/some-debate"), [
+      ...shared,
+      "noir-room.css",
+      "noir-seam.css",
+    ]);
     for (const [path, part] of [
-      ["/debates/some-debate", "noir-room.css"],
       ["/home", "noir-home.css"],
       ["/live", "noir-home.css"],
       ["/debates", "noir-home.css"],
@@ -294,6 +299,7 @@ describe("the Noir switch", () => {
       "noir-pages.css",
       "noir-pit.css",
       "noir-room.css",
+      "noir-seam.css",
       "noir.css",
     ]);
   });

@@ -80,6 +80,8 @@ export interface MicPublic {
   fund: MicFund | null;
   turn: MicTurn | null;
   turns?: MicPastTurn[];
+  /** Decision 0019: present where the asker gets a camera and a voice. */
+  seam?: true;
 }
 /** The signed-in viewer's own part. */
 export interface MicOwn {

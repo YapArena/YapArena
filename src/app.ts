@@ -212,6 +212,7 @@ export function createApp({
   debateAutoWatch = false,
   mic,
   micTurns,
+  askerMedia,
   debaterSettings,
   transcriptionIngest,
   dispatchTranscriber,
@@ -309,6 +310,9 @@ export function createApp({
   mic?: Parameters<typeof createMicRouter>[0]["mic"];
   // Decision 0018, PR 2b: the asker's own turn controls, with the media clock.
   micTurns?: Parameters<typeof createMicRouter>[0]["turns"];
+  // Decision 0019, founder decision 4: the asker's camera and voice, only
+  // with NOIR_UI_ENABLED.
+  askerMedia?: Parameters<typeof createMicRouter>[0]["asker"];
   // Decision 0012: live transcription, mounted only when enabled.
   debaterSettings?: Parameters<typeof createDebaterSettingsRouter>[0];
   transcriptionIngest?: Parameters<typeof createTranscriptionIngestRouter>[0];
@@ -621,6 +625,7 @@ export function createApp({
       createMicRouter({
         mic,
         turns: micTurns,
+        asker: askerMedia,
         requireAuth: createRequireAuthentication({ sessions, environment }),
         environment,
         applicationOrigin: applicationOrigin ?? "http://localhost:3000",
@@ -740,6 +745,7 @@ export function createApp({
         identity,
         requireAuth: createRequireAuthentication({ sessions, environment }),
         dispatchTranscriber,
+        askerCut: Boolean(askerMedia),
       }),
     );
   }

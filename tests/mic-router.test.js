@@ -56,13 +56,14 @@ function stub(overrides = {}) {
     },
   };
 }
-function app(mic, { signedIn = true, turns } = {}) {
+function app(mic, { signedIn = true, turns, asker } = {}) {
   const server = express();
   server.use(express.json(), cookieParser());
   server.use(
     createMicRouter({
       mic,
       turns,
+      asker,
       requireAuth: (req, res, next) => {
         if (!signedIn)
           return res.status(401).json({ error: "authentication required" });
@@ -558,6 +559,95 @@ describe("the keep-the-asker-on route", () => {
       assert.equal(response.status, status);
       assert.equal(response.body.error, error.message);
       assert.equal(response.body.code, code);
+    }
+  });
+});
+
+// Decision 0019, founder decision 4: the asker's camera and voice.
+describe("the asker's media route", () => {
+  const media = `/api/debates/${debateId}/mic/media`;
+  const grant = {
+    token: "synthetic.asker.token",
+    url: "wss://live.example",
+    sources: [1, 2],
+  };
+  function asker(result = grant) {
+    const calls = [];
+    return {
+      calls,
+      asker: {
+        grant: async (...args) => {
+          calls.push(args);
+          if (result instanceof Error) throw result;
+          return result;
+        },
+      },
+    };
+  }
+
+  it("stays unmounted unless Noir and the mic give askers a camera", async () => {
+    const server = app(stub().mic);
+    assert.equal((await write(server, "post", media, {})).status, 404);
+  });
+
+  it("grants the holder a token with the caller's session", async () => {
+    const { asker: grants, calls } = asker();
+    const response = await write(
+      app(stub().mic, { asker: grants }),
+      "post",
+      media,
+      {},
+    );
+    assert.equal(response.status, 200);
+    assert.deepEqual(response.body, grant);
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0][0].userId, "7");
+    assert.equal(calls[0][0].expectedSessionId, "9");
+    assert.equal(calls[0][1], debateId);
+  });
+
+  it("refuses other origins, signed-out callers, extra fields and refusals", async () => {
+    const { asker: grants, calls } = asker();
+    const server = app(stub().mic, { asker: grants });
+    assert.equal(
+      (await write(server, "post", media, { identity: "speaker-1" })).status,
+      400,
+    );
+    assert.equal(
+      (await write(server, "post", "/api/debates/nope/mic/media", {})).status,
+      404,
+    );
+    const foreign = await request(server)
+      .post(media)
+      .set("Origin", "https://elsewhere.example")
+      .set("X-YapArena-Session", "9")
+      .send({});
+    assert.equal(foreign.status, 403);
+    assert.equal(
+      (
+        await write(
+          app(stub().mic, { asker: grants, signedIn: false }),
+          "post",
+          media,
+          {},
+        )
+      ).status,
+      401,
+    );
+    assert.deepEqual(calls, []);
+    for (const [error, status] of [
+      [new MicError("not the asker", 403), 403],
+      [new MicError("no asker has a camera in this debate now", 409), 409],
+      [new MicError("a moderator turned off your camera and voice", 410), 410],
+    ]) {
+      const refused = await write(
+        app(stub().mic, { asker: asker(error).asker }),
+        "post",
+        media,
+        {},
+      );
+      assert.equal(refused.status, status);
+      assert.equal(refused.body.error, error.message);
     }
   });
 });

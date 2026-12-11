@@ -255,6 +255,43 @@ it("coalesces a room while rechecking requests that overlap the last read", asyn
   );
   await f.operations.stop();
 });
+// Decision 0019: the asker's camera and voice ride the same durable loop.
+it("applies the asker's stage with the turn, and reapplies when only it changes", async () => {
+  const f = fixture();
+  const stages = [];
+  const started = deferred();
+  const finish = deferred();
+  f.provider.setTurn = async (_id, side, _hint, stage) => {
+    stages.push({ side, stage });
+    if (stages.length === 1) {
+      started.resolve();
+      await finish.promise;
+    }
+  };
+  f.state({
+    revision: 3,
+    side: "A",
+    seam: "asker-mic-1",
+    askerSources: [1, 2],
+  });
+  const running = f.operations.reconcile(id);
+  await started.promise;
+  // A moderator cuts the asker while the update is on its way: same turn,
+  // same revision read, but the stage changed, so the loop applies again.
+  f.state({ revision: 3, side: "A", seam: "asker-mic-1", askerSources: null });
+  finish.resolve();
+  await running;
+  assert.deepEqual(stages, [
+    { side: "A", stage: { identity: "asker-mic-1", sources: [1, 2] } },
+    { side: "A", stage: { identity: "asker-mic-1", sources: null } },
+  ]);
+  // A debate without a seam passes no stage at all.
+  stages.length = 0;
+  f.state({ revision: 4, side: "B" });
+  await f.operations.reconcile(id);
+  assert.deepEqual(stages, [{ side: "B", stage: null }]);
+  await f.operations.stop();
+});
 it("handles removed rooms and bounds lock retries", async () => {
   const f = fixture({ selected: false });
   await f.operations.reconcile(id);

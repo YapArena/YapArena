@@ -900,9 +900,9 @@ html[data-noir] .arena-page .stake-read input[type="range"] {
 }
 
 /* ---- Borrow the mic (Decision 0018): restyled, orange for the mic ----
-   mic.css loads after this file, so these name one more class. The seam
-   does not open for the asker's picture: the room has no asker camera (the
-   asker speaks or types), so the band keeps today's place on the seam. */
+   mic.css loads after this file, so these name one more class. While the
+   asker has the seam (public/noir-seam.css) the band is hidden; otherwise it
+   keeps today's place on the seam. */
 html[data-noir] .arena-page .arena-workspace .arena-video-surface .mic-band {
   border-left: 3px solid var(--noir-mic);
   border-radius: 0;

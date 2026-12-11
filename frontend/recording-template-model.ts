@@ -7,6 +7,13 @@ export type Side = TrackSide;
 
 /** The layout this page draws, as stored with each recording. */
 export const RECORDING_LAYOUT = "sides-v1";
+/**
+ * Decision 0019, founder decision 4: the same halves, and the seam between
+ * them opens for a viewer who borrows the mic. Egress passes it as `layout`.
+ */
+export const SEAM_LAYOUT = "sides-seam-v1";
+/** The speakers' attribute that names the asker while the seam is open. */
+export const SEAM_ATTRIBUTE = "seam";
 
 /** Side A fills the left half, side B the right half. */
 export const SIDES: readonly Side[] = ["A", "B"];
@@ -46,6 +53,33 @@ export function assignSides(candidates: readonly SeatCandidate[]): Seats {
   }
   for (const side of SIDES) seats[side] = chosen[side]?.identity ?? null;
   return seats;
+}
+
+/**
+ * Who sits in the seam, or null while it is closed: the asker the seated
+ * speakers name in their `seam` attribute (the server writes the same name on
+ * both; see src/features/media/provider.ts setTurn). Side A's word counts
+ * first. A name that is not an asker's identity never opens it.
+ */
+export function seamAsker(
+  seats: Seats,
+  attributes: (identity: string) => Record<string, string> | undefined,
+): string | null {
+  for (const side of SIDES) {
+    const identity = seats[side];
+    const named = identity ? attributes(identity)?.[SEAM_ATTRIBUTE] : "";
+    if (named && named.startsWith("asker-")) return named;
+  }
+  return null;
+}
+
+/** What the seam shows: the asker's camera, their voice, or no more. */
+export type SeamLook = "camera" | "voice" | "none";
+export function seamLook(
+  asker: { camera: boolean; voice: boolean } | null,
+): SeamLook {
+  if (!asker) return "none";
+  return asker.camera ? "camera" : asker.voice ? "voice" : "none";
 }
 
 function before(next: SeatCandidate, current: SeatCandidate) {

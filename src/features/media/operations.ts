@@ -3,7 +3,11 @@ import type { Logger } from "pino";
 import { setTimeout as delay } from "node:timers/promises";
 import { runExclusiveDatabaseJob } from "../../platform/database-jobs.ts";
 import type { createMediaRepository } from "./repository.ts";
-import type { createMediaProvider } from "./provider.ts";
+import type {
+  AskerStage,
+  createMediaProvider,
+  PublishSource,
+} from "./provider.ts";
 import type { TurnHint } from "../transcription/protocol.ts";
 
 type Desired = {
@@ -11,6 +15,10 @@ type Desired = {
   side: "A" | "B" | null;
   // Decision 0012: the durable turn, written to room metadata as a hint.
   hint?: TurnHint;
+  // Decision 0019: the asker's identity while the seam is open, and what
+  // they may publish (null: nothing, and they leave the room).
+  seam?: string | null;
+  askerSources?: PublishSource[] | null;
 };
 async function desired(client: PoolClient, id: string): Promise<Desired> {
   const result = await client.query<Desired>(
@@ -23,13 +31,41 @@ async function desired(client: PoolClient, id: string): Promise<Desired> {
       THEN m.active_side ELSE NULL END AS side,
     json_build_object('v',1,'debateStatus',d.status,'mediaState',m.state,
       'turnNumber',m.turn_number,'activeSide',m.active_side,
-      'turnDeadlineAt',m.turn_deadline_at) AS hint
+      'turnDeadlineAt',m.turn_deadline_at) AS hint,
+    -- Decision 0019: the seam is open from the live mic's question to its
+    -- last answer, in a debate recorded with the seam layout. Its asker
+    -- keeps a camera all through it and a microphone in their own turns,
+    -- publishes nothing while the debate is paused, and leaves the room
+    -- once an operator cuts them.
+    'asker-' || s.mic_id AS seam,
+    CASE WHEN s.mic_id IS NULL OR EXISTS (SELECT 1 FROM event_history e
+        WHERE e.debate_id=m.debate_id AND e.action='mic_asker_cut'
+          AND e.occurred_at>=s.started_at) THEN NULL
+      WHEN m.state<>'running' THEN '{}'::integer[]
+      WHEN s.kind IN ('question','followup','extq') THEN '{1,2}'::integer[]
+      ELSE '{1}'::integer[] END AS "askerSources"
     FROM debate_media m JOIN debates d ON d.id=m.debate_id JOIN topics t ON t.id=d.topic_id
+    LEFT JOIN LATERAL (SELECT mt.mic_id, mt.kind, r.started_at FROM mic_turns mt
+      JOIN mic_mics mm ON mm.id=mt.mic_id AND mm.state='live'
+      JOIN mic_runs r ON r.mic_id=mt.mic_id
+      WHERE mt.debate_id=m.debate_id AND mt.turn_number=m.turn_number
+        AND mt.kind<>'resume') s
+      ON m.composite_layout='sides-seam-v1' AND m.state IN ('running','paused')
+        AND d.status='live' AND d.publication_state='published'
+        AND t.publication_state='published'
     WHERE m.debate_id=$1`,
     [id],
   );
   return result.rows[0] ?? { revision: -1, side: null };
 }
+/** The seam the durable state wants, for the provider. */
+function stageOf(state: Desired): AskerStage | null {
+  return state.seam
+    ? { identity: state.seam, sources: state.askerSources ?? null }
+    : null;
+}
+const sameStage = (a: Desired, b: Desired) =>
+  JSON.stringify(stageOf(a)) === JSON.stringify(stageOf(b));
 
 export function createMediaOperations<
   Provider extends Pick<ReturnType<typeof createMediaProvider>, "setTurn"> &
@@ -95,11 +131,17 @@ export function createMediaOperations<
             ) {
               const generation = item.requested;
               const current = await desired(client, id);
-              await provider.setTurn(id, current.side, current.hint);
+              await provider.setTurn(
+                id,
+                current.side,
+                current.hint,
+                stageOf(current),
+              );
               const latest = await desired(client, id);
               if (
                 latest.revision === current.revision &&
                 latest.side === current.side &&
+                sameStage(latest, current) &&
                 generation === item.requested
               )
                 return;

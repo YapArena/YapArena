@@ -36,6 +36,56 @@ body {
   display: none;
 }
 
+/* Decision 0019, founder decision 4: layout "sides-seam-v1". The script adds
+   the seat between the halves; while the speakers name an asker the columns
+   go from 50/0/50 to 36/28/36 in 0.7 s and back in 0.6 s. The asker's camera
+   keeps its 8:9 shape, centred in the middle column; their voice alone is an
+   orange ring (the mic's colour). Nothing here applies to "sides-v1". */
+.recording[data-recording="sides-seam-v1"] {
+  grid-template-columns: 50% 0% 50%;
+  transition: grid-template-columns 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.recording[data-recording="sides-seam-v1"][data-seam="open"] {
+  grid-template-columns: 36% 28% 36%;
+  transition-duration: 0.7s;
+}
+
+.recording-seam {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  overflow: hidden;
+  background: radial-gradient(90% 70% at 50% 44%, #3a2210, #050506 80%);
+}
+
+.recording-seam video {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 8 / 9;
+  object-fit: cover;
+}
+
+.recording-seam video[hidden],
+.recording-voice[hidden] {
+  display: none;
+}
+
+.recording-voice {
+  width: 52%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #0a0a0c;
+  box-shadow: 0 0 0 3px rgb(255 138 31 / 55%);
+}
+
+.recording-seam[data-speaking] .recording-voice {
+  box-shadow:
+    0 0 0 3px #ff8a1f,
+    0 0 0 14px rgb(255 138 31 / 22%);
+}
+
 /* LiveKit's error box: egress reads its text when the page cannot start. */
 .error {
   position: fixed;
