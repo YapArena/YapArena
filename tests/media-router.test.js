@@ -151,7 +151,14 @@ function fixture(overrides = {}) {
   };
   app.use(
     "/api/media",
-    createMediaRouter({ media, provider, matching, identity, requireAuth }),
+    createMediaRouter({
+      media,
+      provider,
+      matching,
+      identity,
+      requireAuth,
+      askerCut: overrides.askerCut,
+    }),
   );
   app.use((error, _req, res, _next) => {
     void _next;
@@ -422,6 +429,59 @@ describe("media API", () => {
       "stop",
       "setTurn:null",
     ]);
+  });
+
+  // Decision 0019: an operator cuts an asker's camera and voice.
+  it("cuts the asker only where Noir gives askers a camera, for operators", async () => {
+    const cut = `/api/media/events/${id}/cut-asker`;
+    const reason = { reason: "Off-topic camera" };
+    const off = fixture();
+    assert.equal(
+      (await request(off.app).post(cut).set("x-user", "9").send(reason)).status,
+      404,
+    );
+    const f = fixture({
+      askerCut: true,
+      media: {
+        async cutAsker(debateId, actor, why) {
+          f.calls.push(`cutAsker:${debateId}:${actor}:${why}`);
+          return { micId: "mic-1" };
+        },
+      },
+    });
+    assert.equal((await request(f.app).post(cut).send(reason)).status, 401);
+    assert.equal(
+      (await request(f.app).post(cut).set("x-user", "1").send(reason)).status,
+      403,
+    );
+    assert.equal(
+      (await request(f.app).post(cut).set("x-user", "9").send({ reason: "no" }))
+        .status,
+      400,
+    );
+    assert.deepEqual(f.calls, []);
+    const done = await request(f.app).post(cut).set("x-user", "9").send(reason);
+    assert.equal(done.status, 200);
+    assert.deepEqual(done.body, { micId: "mic-1" });
+    // The cut is durable first; then the room is brought in line with it.
+    assert.deepEqual(f.calls, [
+      `cutAsker:${id}:9:Off-topic camera`,
+      "setTurn:null",
+    ]);
+    const none = fixture({
+      askerCut: true,
+      media: {
+        async cutAsker() {
+          throw new MediaConflictError("no asker holds the mic in this debate");
+        },
+      },
+    });
+    const refused = await request(none.app)
+      .post(cut)
+      .set("x-user", "9")
+      .send(reason);
+    assert.equal(refused.status, 409);
+    assert.ok(!none.calls.includes("setTurn:null"));
   });
 
   it("cleans up orphan recording when start loses a lifecycle race", async () => {
@@ -1035,6 +1095,25 @@ describe("signed media webhooks", () => {
       204,
     );
     assert.equal(calls.length, 5);
+    // Decision 0019: an asker who joins is checked against the durable state
+    // at once; one who leaves never pauses the debate.
+    event = {
+      event: "participant_joined",
+      room: { name: `debate-${id}` },
+      participant: { identity: "asker-mic-1" },
+    };
+    await request(app)
+      .post("/webhook")
+      .set("Content-Type", "application/webhook+json")
+      .send("{}");
+    assert.equal(calls.length, 6);
+    assert.equal(calls.at(-1), "setTurn:null");
+    event = { ...event, event: "participant_left" };
+    await request(app)
+      .post("/webhook")
+      .set("Content-Type", "application/webhook+json")
+      .send("{}");
+    assert.equal(calls.length, 6);
   });
 
   it("rejects an invalid signature or webhook payload", async () => {

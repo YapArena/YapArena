@@ -6,6 +6,7 @@ import { EgressStatus } from "@livekit/protocol";
 import {
   EgressClient,
   RoomServiceClient,
+  ServerError,
   WebhookReceiver,
 } from "livekit-server-sdk";
 import { createMediaProvider } from "../dist/features/media/provider.js";
@@ -336,6 +337,128 @@ it("never grants a microphone for null or malformed speaker metadata while pause
   );
 });
 
+// Decision 0019, founder decision 4: the asker's camera and voice.
+it("gives the asker a short publish-only token named by the mic", async () => {
+  const provider = createMediaProvider(config);
+  const claims = async (sources) =>
+    JSON.parse(
+      Buffer.from(
+        (await provider.askerToken(id, "mic-1", sources)).split(".")[1],
+        "base64url",
+      ),
+    );
+  const asking = await claims([1, 2]);
+  assert.equal(asking.sub, "asker-mic-1");
+  assert.equal(asking.exp - asking.nbf, 120);
+  assert.deepEqual(JSON.parse(asking.metadata), { role: "asker" });
+  assert.equal(asking.video.room, `debate-${id}`);
+  assert.equal(asking.video.canPublish, true);
+  assert.equal(asking.video.canSubscribe, false);
+  assert.equal(asking.video.canPublishData, false);
+  assert.deepEqual(asking.video.canPublishSources, ["camera", "microphone"]);
+  const paused = await claims([]);
+  assert.equal(paused.video.canPublish, false);
+  assert.deepEqual(paused.video.canPublishSources ?? [], []);
+});
+
+it("keeps the asker to what the exchange allows and removes them after it", async (t) => {
+  const participants = [
+    {
+      identity: "speaker-1",
+      metadata: '{"side":"A"}',
+      permission: {
+        canPublish: true,
+        canSubscribe: true,
+        canPublishData: false,
+        canPublishSources: [1, 2],
+      },
+    },
+    { identity: "asker-mic-1", permission: { canPublishSources: [1, 2] } },
+    { identity: "asker-old", permission: { canPublishSources: [1] } },
+  ];
+  t.mock.method(
+    RoomServiceClient.prototype,
+    "listParticipants",
+    async () => participants,
+  );
+  const updates = [];
+  const removed = [];
+  t.mock.method(
+    RoomServiceClient.prototype,
+    "updateParticipant",
+    async (_room, identity, update) => updates.push({ identity, update }),
+  );
+  t.mock.method(
+    RoomServiceClient.prototype,
+    "removeParticipant",
+    async (_room, identity) => {
+      removed.push(identity);
+      // An asker who left since the list is where they should be.
+      if (identity === "asker-old")
+        throw new ServerError("not_found", "gone", 404);
+    },
+  );
+  const provider = createMediaProvider(config);
+  // The debater answers: the asker keeps the camera only, and both
+  // speakers name them for the recording page.
+  await provider.setTurn(id, "A", undefined, {
+    identity: "asker-mic-1",
+    sources: [1],
+  });
+  assert.deepEqual(removed, ["asker-old"]);
+  assert.deepEqual(updates, [
+    {
+      identity: "asker-mic-1",
+      update: {
+        permission: {
+          canPublish: true,
+          canSubscribe: false,
+          canPublishData: false,
+          canPublishSources: [1],
+        },
+      },
+    },
+    {
+      identity: "speaker-1",
+      update: {
+        permission: {
+          canPublish: true,
+          canSubscribe: true,
+          canPublishData: false,
+          canPublishSources: [1, 2],
+        },
+        attributes: { seam: "asker-mic-1" },
+      },
+    },
+  ]);
+  // The mic ended, or a moderator cut it: every asker leaves and the seam
+  // closes on the speakers.
+  participants[0].attributes = { seam: "asker-mic-1" };
+  updates.length = 0;
+  removed.length = 0;
+  await provider.setTurn(id, "A");
+  assert.deepEqual(removed, ["asker-mic-1", "asker-old"]);
+  assert.deepEqual(updates, [
+    {
+      identity: "speaker-1",
+      update: {
+        permission: {
+          canPublish: true,
+          canSubscribe: true,
+          canPublishData: false,
+          canPublishSources: [1, 2],
+        },
+        attributes: { seam: "" },
+      },
+    },
+  ]);
+  // Any other failure is not swallowed.
+  t.mock.method(RoomServiceClient.prototype, "removeParticipant", async () => {
+    throw new ServerError("internal", "down", 500);
+  });
+  await assert.rejects(provider.setTurn(id, "A"), /down/);
+});
+
 it("authorizes only the current immutable package, and keeps MP4 available during packaging", async (t) => {
   const commands = [];
   t.mock.method(S3Client.prototype, "send", async (command) => {
@@ -433,6 +556,22 @@ it("records YapArena's sides page when a template URL is configured, else LiveKi
       options: { layout: "sides-v1", customBaseUrl: template },
     },
   ]);
+  // Decision 0019: with Noir and the mic on, the seam page; without a
+  // template URL still LiveKit's grid.
+  const seam = await createMediaProvider(
+    { ...config, recordingTemplateUrl: template },
+    undefined,
+    { seamRecording: true },
+  ).beginRecording(id);
+  assert.equal(seam.layout, "sides-seam-v1");
+  assert.deepEqual(requests[2].options, {
+    layout: "sides-seam-v1",
+    customBaseUrl: template,
+  });
+  const noTemplate = await createMediaProvider(config, undefined, {
+    seamRecording: true,
+  }).beginRecording(id);
+  assert.equal(noTemplate.layout, "livekit-grid");
   assert.deepEqual(createMediaProvider(config).recordingConnectSources, [
     "wss://live.example",
     "https://live.example",
