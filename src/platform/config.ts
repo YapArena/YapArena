@@ -623,7 +623,9 @@ export function loadConfig(
     tips: onOffSwitch("FIRST_RUN_TIPS_ENABLED"),
   });
   // The Noir identity (Decision 0019), off by default: with it on, pages carry
-  // data-noir and load noir.css after today's stylesheets. Web only.
+  // data-noir and load noir.css after today's stylesheets. With MIC_ENABLED
+  // also on, a debate records the seam and its asker gets a camera and a voice
+  // (founder decision 4); the jobs worker reads it for the debates it starts.
   const noirUiEnabled = onOffSwitch("NOIR_UI_ENABLED");
 
   if (!environments.has(nodeEnvironment)) {

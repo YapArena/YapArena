@@ -284,6 +284,9 @@ export interface PublicMicList {
     target: Side;
     text: string | null; // an asker turn's typed text (E9), else null
   }[];
+  // Decision 0019, founder decision 4: present (true) only where the server
+  // gives an asker a camera and a voice, a debate recorded with the seam.
+  seam?: true;
 }
 
 /**
@@ -315,11 +318,15 @@ export interface OwnMic {
 export async function readList(
   client: PoolClient,
   debateId: string,
+  // Decision 0019: whether this server gives askers a camera and a voice.
+  askerMedia = false,
 ): Promise<PublicMicList | null> {
   if (!uuid.test(debateId)) return null;
   const debate = (
-    await client.query<{ rules: unknown }>(
-      `SELECT d.rules_snapshot AS rules FROM debates d JOIN topics t ON t.id=d.topic_id
+    await client.query<{ rules: unknown; seam: boolean }>(
+      `SELECT d.rules_snapshot AS rules, EXISTS (SELECT 1 FROM debate_media dm
+        WHERE dm.debate_id=d.id AND dm.composite_layout='sides-seam-v1') AS seam
+      FROM debates d JOIN topics t ON t.id=d.topic_id
       WHERE d.id=$1 AND d.publication_state='published' AND t.publication_state='published'`,
       [debateId],
     )
@@ -537,6 +544,7 @@ export async function readList(
       target: turn.target,
       text: turn.text,
     })),
+    ...(askerMedia && debate.seam ? { seam: true as const } : {}),
   };
 }
 
@@ -618,6 +626,9 @@ export function createMicRepository(
     limits?: TransactionOptions;
     // Starts a live mic in the turn engine; never throws (turns.ts start).
     afterFire?: (debateId: string) => Promise<unknown>;
+    // Decision 0019: the public read says which debates give an asker a
+    // camera and a voice (NOIR_UI_ENABLED on this web process).
+    askerMedia?: boolean;
   } = {},
 ) {
   const limits = options.limits ?? COIN_REQUEST_LIMITS;
@@ -805,7 +816,9 @@ export function createMicRepository(
     },
     /** The public list; null when the debate is not published. */
     read(debateId: string) {
-      return transaction((client) => readList(client, debateId));
+      return transaction((client) =>
+        readList(client, debateId, options.askerMedia),
+      );
     },
     /** The signed-in viewer's own pledges and mics; null as for read. */
     readOwn(debateId: string, userId: string) {

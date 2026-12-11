@@ -116,7 +116,14 @@ export function createServices({
         replayJobs
           ? (key) => replayJobs.ready(key.split("/")[1]!, key)
           : undefined,
-        { turnMetadata: config.liveOutline.enabled },
+        {
+          turnMetadata: config.liveOutline.enabled,
+          // Decision 0019, founder decision 4: with both switches on, a
+          // debate records the seam and its asker gets a camera and a voice.
+          // Set NOIR_UI_ENABLED on the jobs worker too, which starts
+          // matchmade debates.
+          seamRecording: config.noirUiEnabled && config.micEnabled,
+        },
       )
     : undefined;
   // Decision 0012: live transcription. The settings exist whenever the live

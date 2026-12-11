@@ -14,6 +14,7 @@ import { createSharedRead } from "../../platform/shared-read.ts";
 import type { SharedRateLimits } from "../../platform/shared-abuse.ts";
 import type { MicRepository, PublicMicList } from "./repository.ts";
 import type { MicTurns } from "./turns.ts";
+import type { AskerMedia } from "./asker-media.ts";
 import { MicError, YC, type Side } from "./rules.ts";
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -76,6 +77,10 @@ function id(value: unknown, what: string) {
  * The interface: GET /api/debates/:id/mic/mine is the signed-in viewer's own
  * open pledges (with the ids a withdrawal names), the mics they fired and
  * what they pledged to the open fund. It moves nothing.
+ *
+ * Decision 0019, founder decision 4: with NOIR_UI_ENABLED, POST
+ * /api/debates/:id/mic/media gives the live mic's holder a short token to
+ * show their camera and speak (src/features/mic/asker-media.ts).
  */
 export function createMicRouter(options: {
   mic: Pick<
@@ -89,6 +94,7 @@ export function createMicRouter(options: {
     | "keep"
   >;
   turns?: Pick<MicTurns, "endAskerTurn" | "setAskerText">;
+  asker?: Pick<AskerMedia, "grant">;
   requireAuth: RequestHandler;
   environment: string;
   applicationOrigin: string;
@@ -272,6 +278,17 @@ export function createMicRouter(options: {
       },
     );
   }
+  const { asker } = options;
+  if (asker)
+    router.post(
+      "/api/debates/:id/mic/media",
+      ...writes,
+      async (request, response) => {
+        const debateId = id(request.params.id, "debate");
+        fields(request.body ?? {}, []);
+        response.json(await asker.grant(context(request), debateId));
+      },
+    );
   router.use(
     (
       error: unknown,

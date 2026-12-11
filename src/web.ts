@@ -30,6 +30,7 @@ import { ACCOUNT_REVOKED_CHANNEL } from "./platform/auth/sessions.ts";
 import { RESULTS_CHANNEL } from "./features/account-wallet/debate-sandbox.ts";
 import { treasuryStatus } from "./features/account-wallet/treasury-monitor.ts";
 import { createMicRepository } from "./features/mic/repository.ts";
+import { createAskerMedia } from "./features/mic/asker-media.ts";
 
 // Builds the web service. dist/server.js runs it for every deployment; the
 // local test identity entry under scripts/ wraps the same application.
@@ -164,9 +165,20 @@ export function createWebServer(
       ? createMicRepository(database, "simulation", {
           // PR 2b: a fired mic starts in the turn engine at once.
           afterFire: micTurns?.start,
+          askerMedia: config.noirUiEnabled && Boolean(mediaProvider),
         })
       : undefined,
     micTurns: config.micEnabled ? micTurns : undefined,
+    // Decision 0019, founder decision 4: the asker's camera and voice.
+    askerMedia:
+      config.micEnabled && config.noirUiEnabled && mediaProvider
+        ? createAskerMedia({
+            database,
+            publicUrl: mediaProvider.publicUrl,
+            mint: (debateId, micId, sources) =>
+              mediaProvider.askerToken(debateId, micId, sources),
+          })
+        : undefined,
     debaterSettings,
     transcriptionIngest:
       transcription && config.liveOutline.ingestSecret

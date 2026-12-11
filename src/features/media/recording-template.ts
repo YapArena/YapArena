@@ -10,10 +10,18 @@ import { asset } from "../discovery/assets.ts";
 // for the whole recording (frontend/recording-template.ts).
 
 /** Where each camera sits in a recording, stored per recording. */
-export type CompositeLayout = "sides-v1" | "livekit-grid";
+export type CompositeLayout = "sides-v1" | "sides-seam-v1" | "livekit-grid";
 
 /** The layout this page draws; egress passes it back as `layout`. */
 export const SIDES_LAYOUT = "sides-v1" satisfies CompositeLayout;
+/**
+ * Decision 0019, founder decision 4, as built on 2026-12-11: the same page,
+ * which also opens the seam between the two halves for a viewer who borrows
+ * the mic (frontend/recording-template.ts). Only a debate that starts with
+ * both NOIR_UI_ENABLED and the mic on records with it, and only such a
+ * debate gives its asker a camera and a voice (src/features/mic/asker-media.ts).
+ */
+export const SEAM_LAYOUT = "sides-seam-v1" satisfies CompositeLayout;
 /** LiveKit's default page, used when no template URL is configured. */
 export const GRID_LAYOUT = "livekit-grid" satisfies CompositeLayout;
 
