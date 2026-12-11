@@ -950,53 +950,6 @@ html[data-noir] .follow-button.btn[aria-pressed="true"] {
   background: rgba(255, 255, 255, 0.14);
   color: var(--noir-acid);
 }
-/* Both sides, each with its queue key. The Pit's own screens are styled in
-   noir-pit.css; these rules reach only the card on a topic page. */
-html[data-noir] .topic-hero .queue-card {
-  gap: 14px;
-}
-html[data-noir] .topic-hero .queue-title {
-  font-family: var(--noir-display);
-  font-size: 1.25rem;
-  font-weight: 600;
-  line-height: 1.12;
-}
-html[data-noir] .topic-hero .queue-sides {
-  gap: 8px;
-}
-html[data-noir] .topic-hero .queue-side {
-  gap: 6px;
-  padding: 12px;
-  border-color: var(--noir-line);
-  border-radius: 6px;
-  background: rgba(0, 0, 0, 0.34);
-}
-html[data-noir] .topic-hero .side-label {
-  font-family: var(--noir-body);
-  font-size: 1.0625rem;
-  font-weight: 600;
-  line-height: 1.25;
-}
-html[data-noir] .topic-hero .queue-side:has([aria-pressed="true"]) {
-  border-color: var(--noir-acid);
-  background: rgba(255, 255, 255, 0.1);
-  box-shadow: none;
-}
-/* The side you queued for: the white key, with the kit's cut corner. */
-html[data-noir] .topic-hero .queue-button[aria-pressed="true"] {
-  --noir-fill: var(--noir-acid);
-  --noir-edge: var(--noir-acid);
-  background: linear-gradient(
-    135deg,
-    var(--noir-fill) calc(100% - 0.7071 * var(--noir-cut)),
-    transparent calc(100% - 0.7071 * var(--noir-cut))
-  );
-  background-origin: border-box;
-  color: var(--noir-on);
-}
-html[data-noir] .topic-hero .queue-notes {
-  font-size: 0.8125rem;
-}
 html[data-noir] .page-section {
   gap: 14px;
   margin-top: 32px;

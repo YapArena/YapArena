@@ -283,7 +283,7 @@ the tests rely on stays. Live, Explore and the topic pages change in their style
   live tag is white; orange stays the mic's.
 - **Empty and error states** are plain words on the ground, with no dashed box and no emblem.
 - **Controls.** Debates/Topics, the chart's range and Follow are squared keys; the chosen one is
-  ringed in white. The side you queued for on a topic page is the white cut-corner key.
+  ringed in white. A topic page's two sides and their queue keys are the Pit's (`noir-pit.css`).
 - **Breakpoints** are the app's, 600 px and 1200 px.
 
 Not built: the search bar that slides away on scroll (it needs a script), video inside Home's
