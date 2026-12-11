@@ -1113,8 +1113,16 @@ describe("the Home, Live and Explore stylesheet", () => {
     );
   });
 
-  it("keeps the orange for the mic: live is white here", () => {
-    assert.doesNotMatch(sheet, /ff8a1f|noir-mic|orange/i);
+  it("keeps orange to the Live tag on Home's live cards", () => {
+    const orange = [
+      ...rules.matchAll(/([^{}]+)\{[^{}]*(?:ff8a1f|noir-mic|orange)[^{}]*\}/gi),
+    ].map(([, selector]) => selector.replace(/\s+/g, " ").trim());
+    assert.deepEqual(orange, ["html[data-noir] .home-stage .tag-live"]);
+  });
+
+  it("keeps the live cards on one sideways line at every width", () => {
+    assert.doesNotMatch(rules, /\.home-cards \{[^}]*display: grid/);
+    assert.doesNotMatch(rules, /\.home-cards \{[^}]*overflow: visible/);
   });
 
   it("keeps the app's breakpoints and a 16 px search field on phones", () => {
