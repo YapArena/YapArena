@@ -1,0 +1,5 @@
+/* The Noir identity (docs/decisions/0019-noir-identity.md): Home, Live, Explore and topic pages.
+   Loaded after noir.css and noir-chrome.css, only when NOIR_UI_ENABLED is on,
+   on /home, /live, /debates, /topics and /topics/:slug
+   (noirStylesheets in src/features/discovery/noir.ts). Every rule must be
+   scoped to html[data-noir]. Built in pull request 7. */

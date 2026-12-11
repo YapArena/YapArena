@@ -1,0 +1,5 @@
+/* The Noir identity (docs/decisions/0019-noir-identity.md): the Pit: the queue page, Call out (Create), challenges and the queue overlay.
+   Loaded after noir.css and noir-chrome.css, only when NOIR_UI_ENABLED is on,
+   on every page, because the overlay and the challenge dialog can open anywhere
+   (noirStylesheets in src/features/discovery/noir.ts). Every rule must be
+   scoped to html[data-noir]. Built in pull request 8. */

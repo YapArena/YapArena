@@ -3,7 +3,7 @@
 Status: founder brief and rulings, 2026-12-10. The reference is the founder's private prototype
 "Yap Arena Noir Prototype" (one HTML file, the version published 2026-12-10). It is the source of
 truth for appearance: colour, type, spacing, components, motion, wording and layout. The app stays
-the source of truth for behaviour. Pull request 1 of the [build order](#build-order) is built;
+the source of truth for behaviour. Pull requests 1 and 2 of the [build order](#build-order) are built;
 the Noir look is off everywhere until `NOIR_UI_ENABLED` is set.
 
 Where this record differs from the [site design](../site-design.md) or the
@@ -58,11 +58,20 @@ One switch, `NOIR_UI_ENABLED` (web service only, default `false`).
 
 - **Off:** every page is served exactly as before. No Noir file is requested.
 - **On:** the page sender marks each page `<html data-noir>`, sets the browser's theme colour to
-  Noir's ground, drops the preload of the Dydema headline font, and links `public/noir.css` after
-  the page's other stylesheets (`src/features/discovery/noir.ts`).
+  Noir's ground, drops the preload of the Dydema headline font, swaps the [chrome](#chrome), and
+  links the Noir stylesheets after the page's other stylesheets
+  (`src/features/discovery/noir.ts`).
 
-`public/noir.css` is the only stylesheet the identity adds, and no existing stylesheet is edited.
-Every rule in it is scoped to `html[data-noir]`:
+The identity adds its own stylesheets and edits no existing one. Every page takes
+`public/noir.css` (the tokens and the kit), `noir-chrome.css` (the chrome) and `noir-pit.css` (the
+Pit, whose queue overlay and challenge dialog can open on any page), then one for its own part of
+the site: `noir-room.css` on a debate page, `noir-home.css` on Home, Live, Explore and topic
+pages, `noir-account.css` on Stash, Me and Yapper, and `noir-pages.css` on every other page
+(`noirStylesheets` in `src/features/discovery/noir.ts`). A part's pull request fills its own file,
+so two parts are never built in the same one. Two stylesheets the debate page links inside its
+body (`live-outline.css` and `mic.css`) load after Noir's, so a Noir rule for them must outrank
+theirs and cannot rely on coming later. Every rule in a Noir stylesheet is scoped to
+`html[data-noir]`:
 
 - `html[data-noir] { … }` sets the tokens. It outranks the `:root` blocks of `site.css`,
   `arena.css` and `landing.css`, so every stylesheet that reads a token takes Noir's value.
@@ -71,13 +80,44 @@ Every rule in it is scoped to `html[data-noir]`:
   override names that page's class.
 
 Where a layout needs different markup, the render function branches on the switch and keeps the
-same ids and data hooks. The old code stays until the founder asks for its removal. A Noir control
+same ids and data hooks. The chrome is the exception: every page is rendered with today's chrome
+and the page sender swaps it, so no render function had to learn about the switch for it. The old code stays until the founder asks for its removal. A Noir control
 is never shown for a feature whose own switch is off.
 
 The pages other routers serve (moderation, the measurement dashboard, the sign-in "continue" and
 "problem" pages, the broadcast overlay) and the files that cannot see a switch (the offline page,
 the web manifest, the app icons and the share image) keep the current look until their pull
 request. The recording template is not touched.
+
+## Chrome
+
+Built in pull request 2 (`src/features/discovery/noir-chrome.ts`, `public/noir-chrome.css`).
+
+- **Lockup.** The ring and the wordmark, one inline drawing each, replace the logo image in the
+  header's home link, with the same accessible name.
+- **Destinations.** Home (`/home`), Live (`/live`), Call out (`/match`, the app's Create page),
+  Pit (`/queue`), Stash (`/coins`) and Me (`/account`). Explore has no tab: the prototype puts
+  search on Home, which pull request 7 builds. Until then `/debates` and `/topics` are reached
+  from the header's search (600 px and wider), Home's link to every debate and the footer's Topics
+  link.
+- **Layouts**, on the app's breakpoints. Under 600 px: the top bar, and five tabs along the bottom
+  (the balance in the top bar stands in for Stash). From 600 px: a 68 px rail of the same tabs
+  down the left, as the prototype shows a phone on its side. From 1200 px: a 248 px column under a
+  full-width top bar, with Stash and Call out as a full-width key. The prototype switches to its
+  column at 1000 px; 1200 px is used until each page is re-laid for the narrower content area.
+- **Top bar.** It stays at the top while the page scrolls. The balance is the stash chip and Sign
+  in is a cut-corner key. The account button, its menu and the header's search stay, because Sign
+  out and search live there; the prototype's bar has neither. On phones the page's name is no
+  longer repeated in the bar and Explore's search takes a row under it.
+- **The debate page** has no tabs. Its top bar carries the five destinations, as the prototype's
+  room does on a computer.
+- **Order.** The tabs follow the header in the page, so the keyboard and screen readers reach the
+  main navigation before the content at every size, as they reach the header's navigation today.
+- **Cookie choice.** Reject all and Accept all are the same key, side by side, as today.
+
+Not in pull request 2: the orange dot on Live while a debate is live (it needs the live count on
+every page), the queue overlay, the handle pop-up and the results notice (each with its page's pull
+request), and the landing's own header.
 
 ## Tokens
 
@@ -141,7 +181,8 @@ and 1440 × 900 with the switch off (against the baseline) and on (against the p
 
 1. The switch, tokens, fonts and kit. **Built.**
 2. Chrome: top bar and wordmark, tabs, the computer and sideways rails, footer, cookie banner,
-   queue strip, handle pop-up, results notice.
+   queue strip. **Built.** The handle pop-up moves to pull request 10 with onboarding and the
+   results notice to pull request 9.
 3. The debate room, live, on phones (upright and on its side).
 4. The debate room, live, on a computer.
 5. The debate room, replay.
@@ -161,5 +202,10 @@ These are the builder's readings, not founder decisions, and each is settled in 
   restyled and its behaviour kept, and the founder is asked before any behaviour changes.
 - The prototype's onboarding has a topic-pick step and a first call before the handle step. What
   each does in the app after sign-in needs the founder's answer.
+- The balance reads "2,500" with the coin icon, not the prototype's "2,500 YC": the header script
+  writes the figure with or without the unit depending on the wallet behind it, and the script is
+  not changed here.
+- A suspected existing bug, fixed only under Noir: the focused "Skip to content" link sits under
+  the header (`.skip-link` has `z-index: 10`, the header 20).
 - `CI`'s browser checks run with the switch off. A second pass with it on is proposed with the
   room pull requests.

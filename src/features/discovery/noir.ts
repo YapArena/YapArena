@@ -4,6 +4,7 @@
 // the page's own stylesheets; every rule in that file is scoped to
 // html[data-noir], so it wins over the current look without editing it.
 import { asset } from "./assets.ts";
+import { canonicalPath, noirChrome } from "./noir-chrome.ts";
 
 /** Noir's ground colour, for the browser's own chrome (theme-color). */
 export const NOIR_GROUND = "#050506";
@@ -13,16 +14,37 @@ const currentThemeColor = '<meta name="theme-color" content="#000000">';
 const headlinePreload =
   '<link rel="preload" href="/assets/landing/fonts/headline.woff2" as="font" type="font/woff2" crossorigin>';
 
-/** A rendered page's head, as Noir serves it. */
+// One stylesheet per part of the site, so a page loads only its own part and
+// each part is built without touching another's file (Decision 0019).
+const areaStylesheets: [pages: RegExp, stylesheet: string][] = [
+  [/^\/debates\/[^/]+$/, "noir-room.css"],
+  [/^\/(home|live|debates|topics(\/[^/]+)?)$/, "noir-home.css"],
+  [/^\/(coins|account|people\/[^/]+)$/, "noir-account.css"],
+];
+
+/**
+ * Noir's stylesheets for the page at a path, in the order they are linked:
+ * the tokens and kit, the chrome, the Pit (its queue overlay and dialogs can
+ * open on any page), then the page's own part. Landing, About, the legal
+ * pages, errors and any page without a canonical path take noir-pages.css.
+ */
+export function noirStylesheets(path: string | null): string[] {
+  const area =
+    areaStylesheets.find(([pages]) => path !== null && pages.test(path))?.[1] ??
+    "noir-pages.css";
+  return ["noir.css", "noir-chrome.css", "noir-pit.css", area];
+}
+
+/** A rendered page as Noir serves it: its head and its chrome. */
 export function noirPage(page: string): string {
-  return page
+  const links = noirStylesheets(canonicalPath(page))
+    .map((name) => `<link rel="stylesheet" href="${asset(name)}">`)
+    .join("");
+  return noirChrome(page)
     .replace(
       currentThemeColor,
       `<meta name="theme-color" content="${NOIR_GROUND}">`,
     )
     .replace(headlinePreload, "")
-    .replace(
-      "</head>",
-      `<link rel="stylesheet" href="${asset("noir.css")}"></head>`,
-    );
+    .replace("</head>", `${links}</head>`);
 }
