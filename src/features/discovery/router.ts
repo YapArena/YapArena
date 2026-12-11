@@ -27,6 +27,7 @@ import { renderLanding } from "./landing-web.ts";
 import { renderCookies, renderPrivacy, renderTerms } from "./legal-web.ts";
 import { html as markup } from "../../platform/html.ts";
 import { isTopicCategory } from "./topic-categories.ts";
+import { noirPage } from "./noir.ts";
 
 type Repository = ReturnType<typeof createDiscoveryRepository>;
 const statuses = new Set<DebateStatus>([
@@ -111,19 +112,24 @@ export function createPageSender({
   matchmakingEnabled = false,
   firstRunWelcome = false,
   firstRunTips = false,
+  noir = false,
 }: {
   emailFirst?: boolean;
   matchmakingEnabled?: boolean;
   // The first-run guide's switches: the welcome screen and the tips.
   firstRunWelcome?: boolean;
   firstRunTips?: boolean;
+  // The Noir identity (NOIR_UI_ENABLED): off, the page is sent as rendered.
+  noir?: boolean;
 }) {
   const flags = [
     matchmakingEnabled ? " data-matchmaking" : "",
     firstRunWelcome ? " data-first-run-welcome" : "",
     firstRunTips ? " data-first-run-tips" : "",
+    noir ? " data-noir" : "",
   ].join("");
-  return (response: Response, body: string, status = 200) => {
+  return (response: Response, rendered: string, status = 200) => {
+    const body = noir ? noirPage(rendered) : rendered;
     const page = emailFirst
       ? body.replace('<html lang="en">', '<html lang="en" data-email-first>')
       : body;
@@ -156,6 +162,7 @@ export function createDiscoveryRouter({
   matchmakingEnabled = false,
   firstRunWelcome = false,
   firstRunTips = false,
+  noir = false,
   pushKey,
   endorsementBar = false,
   micEnabled = false,
@@ -183,6 +190,8 @@ export function createDiscoveryRouter({
   // The first-run guide's switches, as page flags for the browser.
   firstRunWelcome?: boolean;
   firstRunTips?: boolean;
+  // The Noir identity's switch (Decision 0019), applied by the page sender.
+  noir?: boolean;
   // Web push for "Notify me" (first-run build plan PR 10): the VAPID public key, when push is on.
   pushKey?: string;
   // Decision 0015: the debate's last-answer bar on the video, with turn windows on.
@@ -203,6 +212,7 @@ export function createDiscoveryRouter({
     matchmakingEnabled,
     firstRunWelcome,
     firstRunTips,
+    noir,
   });
   const invalid: Invalid = (response, requestPath, message) =>
     requestPath.startsWith("/api/")

@@ -11,6 +11,10 @@ sits under the video and Results by turn under the scoreboard (the founder's rep
 now under the speakers, an Arguments tab, Results by turn as rows and a price draw card (first-run
 build plan PR 8, 2026-11-06); wider screens are unchanged.
 
+[Decision 0019](decisions/0019-noir-identity.md) changes this page's look and its computer layout
+(the video as the emphasis, the question over it, no results block on the stage, the yapper's third
+seat) behind `NOIR_UI_ENABLED`. This document describes the page while that switch is off.
+
 The founder asked for the emblem clock in review, so it landed with the layout instead of in a
 pull request of its own. `frontend/pixel-emblem.ts` has the countdown mode only; the queue overlay
 adds the landing's living mode when it moves `startEmblem` out of `frontend/landing.ts`. The

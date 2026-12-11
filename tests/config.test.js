@@ -114,6 +114,17 @@ describe("configuration", () => {
       );
   });
 
+  it("keeps the Noir identity off until its switch is on", () => {
+    const load = (env) => loadConfig({ DATABASE_URL: databaseUrl, ...env });
+    assert.equal(load({}).noirUiEnabled, false);
+    assert.equal(load({ NOIR_UI_ENABLED: "false" }).noirUiEnabled, false);
+    assert.equal(load({ NOIR_UI_ENABLED: "true" }).noirUiEnabled, true);
+    assert.throws(
+      () => load({ NOIR_UI_ENABLED: "yes" }),
+      /NOIR_UI_ENABLED must be true or false/,
+    );
+  });
+
   it("provides safe development defaults", () => {
     assert.deepEqual(loadConfig({ DATABASE_URL: databaseUrl }), {
       environment: "development",
@@ -150,6 +161,7 @@ describe("configuration", () => {
       matchmaking: { enabled: false, liveDebateCapacity: 2 },
       userStream: { enabled: false },
       firstRun: { welcome: false, tips: false },
+      noirUiEnabled: false,
       liveOutline: {
         enabled: false,
         agentName: "yaparena-transcriber",
@@ -214,6 +226,7 @@ describe("configuration", () => {
         matchmaking: { enabled: false, liveDebateCapacity: 2 },
         userStream: { enabled: false },
         firstRun: { welcome: false, tips: false },
+        noirUiEnabled: false,
         liveOutline: {
           enabled: false,
           agentName: "yaparena-transcriber",

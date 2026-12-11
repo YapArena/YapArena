@@ -1,0 +1,416 @@
+/* The Noir identity (docs/decisions/0019-noir-identity.md), loaded only when
+   NOIR_UI_ENABLED is true, after every other stylesheet. Each rule is scoped
+   to html[data-noir], so the current look is untouched when the switch is off
+   and no other stylesheet is edited.
+
+   Two scopes, on purpose:
+   - html[data-noir] sets the tokens. It outranks :root in site.css, arena.css
+     and landing.css.
+   - :where(html[data-noir]) restyles shared elements and kit classes without
+     adding weight, so a page's own override of a kit class still wins exactly
+     as it does today. */
+
+/* Fonts, all SIL OFL 1.1 (licences beside the files in noir/fonts/): the
+   Latin files of Fontsource 5.3.1, unmodified. Weights 500 to 700 use the
+   SemiBold cut, as the approved prototype does. */
+@font-face {
+  font-family: "IBM Plex Sans";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("noir/fonts/ibm-plex-sans-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  font-style: normal;
+  font-weight: 500 700;
+  font-display: swap;
+  src: url("noir/fonts/ibm-plex-sans-latin-600-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Chakra Petch";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("noir/fonts/chakra-petch-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Chakra Petch";
+  font-style: normal;
+  font-weight: 500 700;
+  font-display: swap;
+  src: url("noir/fonts/chakra-petch-latin-600-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Share Tech Mono";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("noir/fonts/share-tech-mono-latin-400-normal.woff2") format("woff2");
+}
+
+/* Tokens. The first block is Noir's own set, named as in the prototype's
+   [data-id="noir"] block; tests/design-tokens.test.js pins its values. */
+html[data-noir] {
+  --noir-bg: #050506;
+  --noir-panel: rgba(255, 255, 255, 0.06);
+  --noir-raised: rgba(255, 255, 255, 0.1);
+  --noir-hover: rgba(255, 255, 255, 0.16);
+  --noir-line: rgba(255, 255, 255, 0.14);
+  --noir-ctrl: rgba(255, 255, 255, 0.4);
+  --noir-text: #f2f2f3;
+  --noir-muted: #a9a9b1;
+  --noir-solid: #111113;
+  --noir-acid: #f2f2f3;
+  --noir-on: #0a0a0b;
+  --noir-yes: #3ddc84;
+  --noir-no: #ff5a5f;
+  --noir-yes-tint: rgba(61, 220, 132, 0.15);
+  --noir-no-tint: rgba(255, 90, 95, 0.16);
+  /* Orange is the mic's colour and nothing else's. */
+  --noir-mic: #ff8a1f;
+  --noir-display: "Chakra Petch", "Arial Narrow", Arial, sans-serif;
+  --noir-body: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
+  --noir-mono: "Share Tech Mono", "IBM Plex Mono", monospace;
+  /* The cut corner on buttons, and the shape that draws it. */
+  --noir-cut: 9px;
+}
+/* The app's tokens, given Noir's values: every stylesheet that reads them
+   takes the identity's colours, type and radii without being edited.
+   Menus, banners and sheets paint themselves with --panel and --raised, so
+   those two, --line and --control-border are the opaque colours Noir's
+   translucent whites make over its ground: nothing shows through a surface
+   that was solid. Noir's glass is applied by class, further down. */
+html[data-noir] {
+  --bg: var(--noir-bg);
+  --panel: #141415;
+  --line: #282829;
+  --text: var(--noir-text);
+  --muted: var(--noir-muted);
+  --acid: var(--noir-acid);
+  --orange: #b9b9c2;
+  --raised: #1e1e1f;
+  --control-border: #69696a;
+  --button-text: var(--noir-text);
+  --on-acid: var(--noir-on);
+  --primary-gradient: linear-gradient(var(--noir-acid), var(--noir-acid));
+  --answer-yes: var(--noir-yes);
+  --on-yes: var(--noir-on);
+  --answer-yes-tint: var(--noir-yes-tint);
+  --answer-no: var(--noir-no);
+  --on-no: var(--noir-on);
+  --answer-no-tint: var(--noir-no-tint);
+  --yes: var(--noir-acid);
+  --no: var(--noir-no);
+  --radius-card: 10px;
+  --radius-inner: 6px;
+  --font-display: var(--noir-display);
+  --font-number: var(--noir-display);
+  --font-body: var(--noir-body);
+  /* The five visit colours are white and greys in Noir. The page script
+     writes its random set on this element's style, so these must outrank it. */
+  --visit-0: #ffffff !important;
+  --visit-1: #b9b9c2 !important;
+  --visit-2: #ffffff !important;
+  --visit-3: #8e8e99 !important;
+  --visit-4: #ffffff !important;
+  --visit-yappers: #ffffff !important;
+  background: var(--noir-bg);
+  font-family: var(--noir-body);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* The ground: a faint 32 px grid and three soft glows over near-black. */
+:where(html[data-noir]) body {
+  background:
+    linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px) 0 0 / 100%
+      32px,
+    linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px) 0
+      0 / 32px 100%,
+    radial-gradient(
+      55% 45% at 8% 2%,
+      rgba(255, 255, 255, 0.15),
+      transparent 70%
+    ),
+    radial-gradient(
+      48% 42% at 96% 30%,
+      rgba(190, 196, 212, 0.11),
+      transparent 70%
+    ),
+    radial-gradient(
+      60% 45% at 55% 108%,
+      rgba(255, 255, 255, 0.07),
+      transparent 70%
+    ),
+    var(--noir-bg);
+  background-attachment: fixed;
+}
+
+/* Type. Headlines are Chakra Petch in sentence case: the inscribed Dydema
+   capitals (U shown as V) are hidden and the real spelling beside them, which
+   screen readers already read, is shown instead. */
+:where(html[data-noir]) :is(h1, h2, h3) {
+  font-family: var(--noir-body);
+}
+:where(html[data-noir]) .sr-only + .ins {
+  display: none;
+}
+:where(html[data-noir]) .sr-only:has(+ .ins) {
+  position: static;
+  width: auto;
+  height: auto;
+  margin: 0;
+  overflow: visible;
+  clip-path: none;
+  white-space: normal;
+}
+:where(html[data-noir])
+  :is(.page-title, .section-title, .display-title, .title-serif) {
+  font-family: var(--noir-display);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.04;
+  text-transform: none;
+}
+:where(html[data-noir]) :is(.page-title, .display-title) em {
+  color: var(--noir-acid);
+}
+:where(html[data-noir]) .num {
+  font-family: var(--noir-display);
+  font-weight: 600;
+}
+:where(html[data-noir]) :is(.kicker, .eyebrow) {
+  font-family: var(--noir-mono);
+  font-size: 0.75rem;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* Buttons: a cut bottom-right corner, drawn as layered backgrounds so the
+   focus ring is never clipped. --noir-fill and --noir-edge are the shape's
+   fill and its 1 px edge. */
+:where(html[data-noir])
+  :is(.btn-primary, .btn-secondary, .btn-outline, .button) {
+  --noir-fill: var(--noir-solid);
+  --noir-edge: var(--noir-ctrl);
+  min-height: 44px;
+  padding: 0 18px;
+  border-color: transparent;
+  border-radius: 0;
+  background:
+    linear-gradient(var(--noir-edge), var(--noir-edge)) top left / 100% 1px
+      no-repeat,
+    linear-gradient(var(--noir-edge), var(--noir-edge)) top left / 1px 100%
+      no-repeat,
+    linear-gradient(var(--noir-edge), var(--noir-edge)) top right / 1px
+      calc(100% - var(--noir-cut)) no-repeat,
+    linear-gradient(var(--noir-edge), var(--noir-edge)) bottom left /
+      calc(100% - var(--noir-cut)) 1px no-repeat,
+    linear-gradient(
+      135deg,
+      var(--noir-fill) calc(100% - 0.7071 * var(--noir-cut) - 1px),
+      var(--noir-edge) calc(100% - 0.7071 * var(--noir-cut) - 1px)
+        calc(100% - 0.7071 * var(--noir-cut)),
+      transparent calc(100% - 0.7071 * var(--noir-cut))
+    );
+  background-origin: border-box;
+  color: var(--noir-text);
+  font-family: var(--noir-mono);
+  font-size: 0.84375rem;
+  font-weight: 400;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  filter: none;
+}
+:where(html[data-noir]) .btn {
+  font-family: var(--noir-mono);
+  font-weight: 400;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+:where(html[data-noir]) :is(.btn-secondary, .btn-outline):hover {
+  --noir-fill: #1e1e22;
+  border-color: transparent;
+}
+:where(html[data-noir]) .btn-outline {
+  --noir-fill: #27272b;
+  --noir-edge: var(--noir-text);
+}
+:where(html[data-noir]) :is(.btn-primary, .button) {
+  --noir-fill: var(--noir-acid);
+  --noir-edge: var(--noir-acid);
+  color: var(--noir-on);
+}
+:where(html[data-noir]) :is(.btn-primary, .button):hover {
+  --noir-fill: #d6d6dc;
+  --noir-edge: #d6d6dc;
+  color: var(--noir-on);
+  filter: none;
+}
+:where(html[data-noir]) .btn-sm {
+  --noir-cut: 7px;
+  min-height: 36px;
+  padding: 0 12px;
+  font-size: 0.78125rem;
+}
+:where(html[data-noir]) .btn:active {
+  transform: translateY(1px);
+}
+:where(html[data-noir]) :is(.small-button, .follow-button) {
+  border-color: var(--noir-ctrl);
+  border-radius: 4px;
+  background: var(--noir-solid);
+  color: var(--noir-text);
+  font-family: var(--noir-mono);
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+:where(html[data-noir]) :is(.small-button, .follow-button):hover {
+  background: #1e1e22;
+}
+:where(html[data-noir]) .follow-button[aria-pressed="true"] {
+  border-color: var(--noir-acid);
+  background: rgba(255, 255, 255, 0.14);
+  color: var(--noir-acid);
+}
+
+/* Chips: square-cornered, outlined; the chosen one is ringed in white. */
+:where(html[data-noir]) .chip {
+  min-height: 36px;
+  padding: 0 13px;
+  border-color: var(--noir-ctrl);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--noir-text);
+  font-family: var(--noir-mono);
+  font-size: 0.78125rem;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+:where(html[data-noir]) .chip:hover {
+  border-color: var(--noir-ctrl);
+  background: var(--noir-raised);
+}
+:where(html[data-noir])
+  .chip:is(
+    [aria-current="page"],
+    [aria-pressed="true"],
+    [aria-selected="true"]
+  ) {
+  border-color: var(--noir-acid);
+  background: rgba(255, 255, 255, 0.14);
+  color: var(--noir-acid);
+}
+/* Touch targets stay at least as large as today's. */
+@media (pointer: coarse) {
+  :where(html[data-noir]) :is(.btn-sm, .chip) {
+    min-height: 44px;
+  }
+}
+
+/* Tags: outlined labels; live is solid white with the blinking pixel. */
+:where(html[data-noir]) :is(.tag, .status) {
+  height: 20px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: inset 0 0 0 1px
+    color-mix(in srgb, var(--noir-acid) 55%, transparent);
+  color: var(--noir-acid);
+  font-family: var(--noir-mono);
+  font-size: 0.6875rem;
+  font-weight: 400;
+  letter-spacing: 0.1em;
+  line-height: 20px;
+  text-transform: uppercase;
+}
+:where(html[data-noir]) :is(.tag-live, .status-live) {
+  background: var(--noir-acid);
+  box-shadow: none;
+  color: var(--noir-on);
+}
+:where(html[data-noir]) .tag-live .live-pixel {
+  background: var(--noir-on);
+}
+/* Debate cards put their tag on a dark plate over the picture; the live tag
+   keeps its white fill there, so its dark text stays readable. */
+html[data-noir] .dcard-thumb .tag-live {
+  background: var(--noir-acid);
+}
+:where(html[data-noir])
+  :is(.tag-quiet, .status-replay, .status-finalized, .status-cancelled) {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--noir-line);
+  color: var(--noir-muted);
+}
+:where(html[data-noir]) .tag-quiet {
+  padding: 0;
+  box-shadow: none;
+}
+
+/* Panels: a hairline box with a soft top highlight and a short white tick
+   on its top edge. */
+:where(html[data-noir]) :is(.card, .information-card) {
+  border-color: var(--noir-line);
+  border-radius: 10px;
+  background:
+    linear-gradient(var(--noir-acid) 0 0) 14px 0 / 16px 1px no-repeat,
+    var(--noir-panel);
+  background-origin: border-box;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 18px 36px -26px rgba(0, 0, 0, 0.85);
+}
+
+/* Fields. */
+:where(html[data-noir]) .input {
+  min-height: 44px;
+  border-color: var(--noir-ctrl);
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.34);
+}
+:where(html[data-noir]) .input::placeholder {
+  color: var(--noir-muted);
+}
+:where(html[data-noir]) .search-pill > .input {
+  border-radius: 6px;
+}
+:where(html[data-noir]) .field > label {
+  font-weight: 600;
+}
+
+/* States and loaders. */
+:where(html[data-noir]) .state {
+  border-color: var(--noir-line);
+  border-radius: 10px;
+}
+:where(html[data-noir]) .state > :is(h2, h3) {
+  font-family: var(--noir-display);
+  font-weight: 600;
+}
+
+/* Dialogs: a centred card on wide screens; on phones a sheet with a white
+   top edge. */
+:where(html[data-noir]) .scrim {
+  background: color-mix(in srgb, var(--noir-bg) 65%, transparent);
+}
+:where(html[data-noir]) .dialog {
+  border-color: var(--noir-ctrl);
+  border-radius: 14px;
+  background: rgba(13, 13, 15, 0.8);
+  -webkit-backdrop-filter: blur(26px);
+  backdrop-filter: blur(26px);
+  box-shadow: 0 30px 80px -20px #000;
+}
+@media (max-width: 599px) {
+  :where(html[data-noir]) .dialog {
+    border-width: 1px 0 0;
+    border-top-color: var(--noir-acid);
+    border-radius: 16px 16px 0 0;
+    box-shadow: none;
+  }
+}
